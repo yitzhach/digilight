@@ -5,12 +5,16 @@
 //   3. DSC_8382's three lamp shots: each predicted from the other two.
 //
 //     node bench/relief-gate.ts            (about two minutes; exits 1 if a row fails)
+//     node bench/relief-gate.ts --size 1024 (every photo first reduced to 1024 px on its long
+//                                           side, as the hosted DigiLight works: Phase 8)
 
-import { axisDistance, measuredRelief, measureFromPhotos, neutralDoc, parseDoc, render, type Image, type SidePhoto } from '../packages/core/src/index.ts';
-import { loadFixture } from '../packages/core/scripts/jpeg.ts';
+import { axisDistance, measuredRelief, measureFromPhotos, neutralDoc, parseDoc, render, thumbnail, type Image, type SidePhoto } from '../packages/core/src/index.ts';
+import { loadFixture as load } from '../packages/core/scripts/jpeg.ts';
 import { reference, score } from './relief-score.ts';
 
 const IN = 2.54;
+const at = process.argv.indexOf('--size'), SIZE = at > 0 ? Number(process.argv[at + 1]) : 0;
+const loadFixture = (name: string): ReturnType<typeof load> => { const f = load(name); return SIZE ? { ...f, ...thumbnail(f, SIZE) } : f; };
 const PIECES = [
   { name: 'door', flat: 'door-flat-crop.jpg', sun: 'door-sun.jpg', lined: 'door-sun-lined.jpg', az: 135, el: 30 },
   { name: 'lintel', flat: 'lintel-flat-crop.jpg', sun: 'lintel-sun.jpg', lined: 'lintel-sun-lined.jpg', az: 47, el: 10.3 },

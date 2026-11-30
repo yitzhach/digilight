@@ -11,7 +11,8 @@ import { FIX } from './setup.ts';
 import { decodeJpeg, scaleFor } from '../src/jpeg.ts';
 import { jpegIcc } from '../src/meta.ts';
 import { crc32, decodePng, encodePng } from '../src/png.ts';
-import { readPhoto, resampleStrips } from '../src/photo.ts';
+import { readPhoto } from '../src/photo.ts';
+import { Strips } from '../src/strips.ts';
 
 const raw = async (b: Uint8Array) => {
   const { data, info } = await sharp(b, { autoOrient: true, ignoreIcc: true }).ensureAlpha().raw({ depth: 'uchar' }).toBuffer({ resolveWithObject: true });
@@ -32,7 +33,7 @@ test('JPEG: the same pixels as sharp, upright by EXIF; scaled decodes at the siz
   expect(scaleFor(8000, 6000, 1024)).toBe(4);
   expect(scaleFor(800, 600, 1024)).toBe(1);
   const h = decodeJpeg(b, 1024);
-  expect([h.width, h.height, h.denom]).toEqual([966, 1288, 2]);
+  expect([h.width, h.height, h.denom]).toEqual([768, 1024, 2]); // 1/2 by libjpeg, then to 1024
   expect(jpegIcc(new Uint8Array(readFileSync(FIX + 'lintel-iphone-p3.jpg')))?.length).toBeGreaterThan(100);
   expect(() => decodeJpeg(b.subarray(0, 2000))).toThrow(/Could not read the JPEG/);
 });
@@ -82,8 +83,14 @@ test('PNG out: sharp reads back the same pixels, with the profile given; reduced
 
 test('strips of rows resample as one resample does; a photo over the limit is worked at the limit', async () => {
   const img = decodeJpeg(new Uint8Array(readFileSync(FIX + 'painting.jpg')));
-  const whole = resampleRegion(img, 768, 1024, 0, 0, 768, 1024), strips = resampleStrips(img, 768, 1024, 50);
-  expect(same(whole.data, strips.data)).toBe(true);
+  for (const [W, H, n] of [[768, 1024, 7], [1500, 2000, 64], [97, 131, 1]] as const) {
+    const whole = resampleRegion(img, W, H, 0, 0, W, H), s = new Strips(img.width, img.height, W, H);
+    for (let y = 0; y < img.height; y += n) s.push(img.data.subarray(y * img.width * 4), Math.min(n, img.height - y));
+    expect(same(whole.data, s.done().data), `${W} x ${H}`).toBe(true);
+  }
+  const big = await sharp(readFileSync(FIX + 'painting.jpg')).resize(1000).rotate(90).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  const turned = decodeJpeg(new Uint8Array(big), 700), ref = await raw(new Uint8Array(big));
+  expect([turned.width, turned.height]).toEqual([700, Math.round((700 * ref.height) / ref.width)]);
   const w = await readPhoto(new Uint8Array(readFileSync(FIX + 'painting.jpg')), 'painting.jpg', 1024);
   expect([w.photo.image.width, w.photo.image.height]).toEqual([768, 1024]);
   expect(w.file).toEqual({ width: 1932, height: 2576 });

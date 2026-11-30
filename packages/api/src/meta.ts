@@ -17,6 +17,14 @@ function* segments(b: Uint8Array): Generator<{ marker: number; data: Uint8Array 
     i += 2 + len;
   }
 }
+/** The stored size and kind from the frame header (SOF), or null when there is none. */
+export function jpegFrame(b: Uint8Array): { width: number; height: number; progressive: boolean; components: number } | null {
+  for (const { marker, data } of segments(b)) {
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc && data.length >= 6)
+      return { height: (data[1]! << 8) | data[2]!, width: (data[3]! << 8) | data[4]!, progressive: marker === 0xc2 || marker === 0xc6 || marker === 0xca || marker === 0xce, components: data[5]! };
+  }
+  return null;
+}
 const starts = (d: Uint8Array, s: string) => s.split('').every((c, k) => d[k] === c.charCodeAt(0));
 
 /** EXIF orientation, 1 to 8 (1 when there is none). */

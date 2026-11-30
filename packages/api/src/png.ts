@@ -5,7 +5,9 @@
 // at a time into a copy reduced by 2, 4 or 8 (the mean of each block) when the photo is larger
 // than needed, so a large photo is never held whole. Interlaced PNGs are refused. Out: RGB, 8 bits.
 
-import { scaleFor, type Pixels } from './jpeg.ts';
+import { fitLong, scaleFor, type Pixels } from './jpeg.ts';
+import { tiffOrientation, turn } from './meta.ts';
+import { Strips } from './strips.ts';
 
 const SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 export const isPng = (b: Uint8Array): boolean => SIG.every((v, i) => b[i] === v);
@@ -65,7 +67,8 @@ const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 /** The header alone (size, kind, profile, EXIF). */
 export async function pngInfo(b: Uint8Array): Promise<PngInfo> { return (await chunks(b)).info; }
 
-/** Decodes at 1/denom size (the smallest of 1, 2, 4, 8 at least `maxSide` long), RGBA, opaque. */
+/** Decodes upright, its long side at most `maxSide`: rows averaged in blocks of 2, 4 or 8 (the
+ *  smallest at least that long), then core's area average to exactly that, as they come. */
 export async function decodePng(b: Uint8Array, maxSide = Infinity): Promise<Pixels & { denom: number; info: PngInfo }> {
   const { info, palette, idat } = await chunks(b), { width: W, height: H, depth, colour } = info;
   const ch = CHANNELS[colour];
@@ -74,7 +77,9 @@ export async function decodePng(b: Uint8Array, maxSide = Infinity): Promise<Pixe
   const d = scaleFor(W, H, maxSide), w = Math.ceil(W / d), h = Math.ceil(H / d);
   const bpp = Math.max(1, (ch * depth) >> 3), stride = Math.ceil((W * ch * depth) / 8);
   let prev = new Uint8Array(stride), row = new Uint8Array(stride);
-  const out = new Uint8ClampedArray(w * h * 4), sum = d > 1 ? new Uint32Array(w * 3) : null;
+  const o = info.exif ? tiffOrientation(info.exif) : 1, up = fitLong(o >= 5 ? h : w, o >= 5 ? w : h, maxSide);
+  const strips = new Strips(w, h, o >= 5 ? up.height : up.width, o >= 5 ? up.width : up.height);
+  const line = new Uint8ClampedArray(w * 4).fill(255), sum = d > 1 ? new Uint32Array(w * 3) : null;
   const max = (1 << Math.min(depth, 8)) - 1;
   const sample = (r: Uint8Array, x: number, c: number): number => { // channel c of pixel x, 0 to 255
     if (depth === 8) return r[x * ch + c]!;
@@ -90,15 +95,17 @@ export async function decodePng(b: Uint8Array, maxSide = Infinity): Promise<Pixe
       else if (ch < 3) r = g = bl = sample(row, x, 0);
       else { r = sample(row, x, 0); g = sample(row, x, 1); bl = sample(row, x, 2); }
       if (sum) { const q = Math.floor(x / d) * 3; sum[q]! += r; sum[q + 1]! += g; sum[q + 2]! += bl; }
-      else { const q = (y * w + x) * 4; out[q] = r; out[q + 1] = g; out[q + 2] = bl; out[q + 3] = 255; }
+      else { const q = x * 4; line[q] = r; line[q + 1] = g; line[q + 2] = bl; }
     }
+    if (!sum) strips.push(line, 1);
     if (sum && (y % d === d - 1 || y === H - 1)) {
-      const oy = Math.floor(y / d), rows = y - oy * d + 1;
+      const rows = y - Math.floor(y / d) * d + 1;
       for (let ox = 0; ox < w; ox++) {
-        const n = rows * (Math.min(W, (ox + 1) * d) - ox * d), q = ox * 3, o = (oy * w + ox) * 4;
-        out[o] = Math.round(sum[q]! / n); out[o + 1] = Math.round(sum[q + 1]! / n); out[o + 2] = Math.round(sum[q + 2]! / n); out[o + 3] = 255;
+        const n = rows * (Math.min(W, (ox + 1) * d) - ox * d), q = ox * 3, at = ox * 4;
+        line[at] = Math.round(sum[q]! / n); line[at + 1] = Math.round(sum[q + 1]! / n); line[at + 2] = Math.round(sum[q + 2]! / n);
       }
       sum.fill(0);
+      strips.push(line, 1);
     }
   };
   const unfilter = (): void => {
@@ -130,7 +137,7 @@ export async function decodePng(b: Uint8Array, maxSide = Infinity): Promise<Pixe
     throw new Error('Could not read the PNG: its image data is damaged.');
   }
   if (y < H) throw new Error('Could not read the PNG: the file is cut short.');
-  return { data: out, width: w, height: h, denom: d, info };
+  return { ...turn(strips.done(), o), denom: d, info };
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array {

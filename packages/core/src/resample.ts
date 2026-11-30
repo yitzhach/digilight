@@ -9,16 +9,19 @@
 
 export interface Image { data: Uint8ClampedArray; width: number; height: number }
 
-/** Pixels [ox, ox + ow) x [oy, oy + oh) of `src` resampled to W x H, opaque RGBA8. */
-export function resampleRegion(src: Image, W: number, H: number, ox: number, oy: number, ow: number, oh: number): Image {
-  const SW = src.width, SH = src.height, s = src.data;
+/** Pixels [ox, ox + ow) x [oy, oy + oh) of `src` resampled to W x H, opaque RGBA8. `top`: the
+ *  photo row `src.data` starts at, when it holds only the rows this region reads (a photo decoded
+ *  a strip at a time, Phase 8); `src.height` is still the whole photo's. */
+export function resampleRegion(src: Image & { top?: number }, W: number, H: number, ox: number, oy: number, ow: number, oh: number): Image {
+  const SW = src.width, SH = src.height, s = src.data, top = src.top ?? 0;
   const cols = weights(SW / W, SW, ox, ow), rows = weights(SH / H, SH, oy, oh);
+  if (rows.lo < top || (rows.hi - top) * SW * 4 > s.length) throw new Error('resampleRegion: the rows given do not cover the region');
   const out = new Uint8ClampedArray(ow * oh * 4);
   // Across: each photo row the region reads, to ow columns.
   const sy0 = rows.lo, sh = rows.hi - rows.lo;
   const mid = new Float64Array(sh * ow * 3);
   for (let y = 0; y < sh; y++) {
-    const r = (sy0 + y) * SW * 4, m = y * ow * 3;
+    const r = (sy0 + y - top) * SW * 4, m = y * ow * 3;
     for (let x = 0; x < ow; x++) {
       const a = cols.at[x]!, n = cols.n[x]!, o = cols.start[x]!;
       let R = 0, G = 0, B = 0;
@@ -62,6 +65,12 @@ export function thumbnail(src: Image, long: number): Image {
   const W = src.width >= src.height ? long : Math.max(1, Math.round(long * src.width / src.height));
   const H = src.width >= src.height ? Math.max(1, Math.round(long * src.height / src.width)) : long;
   return resampleRegion(src, W, H, 0, 0, W, H);
+}
+
+/** The photo rows [lo, hi) that output rows [o, o + n) of a resample from S to N rows read. */
+export function rowsRead(S: number, N: number, o: number, n: number): { lo: number; hi: number } {
+  const { lo, hi } = weights(S / N, S, o, n);
+  return { lo, hi };
 }
 
 // Per output pixel i of [o, o + n) along one axis (k photo pixels per output pixel, S photo

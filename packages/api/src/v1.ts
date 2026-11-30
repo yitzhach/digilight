@@ -38,11 +38,15 @@ export async function render(req: Request): Promise<Response> {
       }
     } else throw bad('Send multipart/form-data (a photo file) or application/json (photoUrl or photoBase64).');
     if (sidelit.length > 3) throw bad('Give one to three side-lit photos.');
-    const h = await openHosted({ photo, document, sidelit, renders: true, texture: wantsTexture(document) || sidelit.length > 0 }).catch((e: Error) => { throw bad(e.message); });
+    const t0 = performance.now();
+    const h = await openHosted({ photo, document, sidelit, renders: true, measureSidelit: true, texture: wantsTexture(document) || sidelit.length > 0 }).catch((e: Error) => { throw bad(e.message); });
+    const t1 = performance.now();
     const m = await makePicture(h, width).catch((e: Error) => { throw bad(e.message); });
+    // What the time went on (decoding and the document; rendering and the PNG), for the deploy check.
+    const timing = `open;dur=${Math.round(t1 - t0)}, picture;dur=${Math.round(performance.now() - t1)}`;
     if ((req.headers.get('accept') ?? '').includes('application/json'))
-      return Response.json({ image: b64(m.png), record: m.record, metrics: m.metrics, warnings: m.warnings });
-    return new Response(m.png as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'image/png', 'x-digilight-pixels-sha256': m.record.picture.pixelsSha256 } });
+      return Response.json({ image: b64(m.png), record: m.record, metrics: m.metrics, warnings: m.warnings }, { headers: { 'server-timing': timing } });
+    return new Response(m.png as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'image/png', 'x-digilight-pixels-sha256': m.record.picture.pixelsSha256, 'server-timing': timing } });
   } catch (e) {
     const status = (e as { status?: number }).status ?? 500;
     return new Response(JSON.stringify({ error: { code: status === 400 ? 'bad_request' : 'internal', message: (e as Error).message } }), { status, headers: { 'content-type': 'application/json' } });

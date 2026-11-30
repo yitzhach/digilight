@@ -4,7 +4,7 @@ export { colour, type RGB, type Space } from './kelvin.ts';
 export { GRAIN_CELLS, GRAIN_SHIFT, grainAt, pcg, prepareFinish, toDisplay, type Finish } from './finish.ts';
 export { guardKappa } from './guard.ts';
 export { direction, prepareLighting, type Lighting } from './light.ts';
-export { resampleRegion, thumbnail } from './resample.ts';
+export { resampleRegion, rowsRead, thumbnail } from './resample.ts';
 export { LOOKS, lookOf, withLook, type Look, type LookMatch, type LookOptions } from './looks.ts';
 export { metrics, pictureStats, type Metrics, type PictureStats } from './metrics.ts';
 export * from './relief/index.ts';

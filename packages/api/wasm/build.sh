@@ -24,6 +24,6 @@ make jpeg-static -j8 >/dev/null
 clang --target=wasm32-wasi --sysroot="$work/wasi-sysroot-25.0" -O2 -mexec-model=reactor \
   -I../libjpeg-turbo-3.1.2/src -I. "$here/decode.c" libjpeg.a -nodefaultlibs -lc \
   "$work/libclang_rt.builtins-wasm32-wasi-25.0/libclang_rt.builtins-wasm32.a" \
-  -Wl,--export=dl_decode,--export=dl_out,--export=dl_alloc,--export=dl_release,--strip-all \
+  -Wl,--export=dl_begin,--export=dl_rows,--export=dl_end,--export=dl_out,--export=dl_alloc,--export=dl_release,--strip-all \
   -Wl,-z,stack-size=1048576 -o "$here/jpeg.wasm"
 ls -l "$here/jpeg.wasm"

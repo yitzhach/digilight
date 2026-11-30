@@ -95,6 +95,8 @@ export interface OpenOptions {
   photo: Bytes; document?: unknown; sidelit?: (Bytes & { from?: number; elevation?: number })[];
   /** The call renders (preview, compare, export, measure): a measured Texture is measured again. */
   renders: boolean; texture: boolean;
+  /** POST /v1/render: side-lit photos given mean a measured Texture, whatever the document says. */
+  measureSidelit?: boolean;
 }
 
 /** The session for one call: the working copy open, the document on it. */
@@ -114,7 +116,7 @@ export async function openHosted(o: OpenOptions): Promise<Hosted> {
     else if (src[0] === ww && src[1] === wh) k = 1;
     else throw new Error(`The document is for this photo at ${src[0]} x ${src[1]} px; the file is ${fw} x ${fh}.`);
     const doc = { ...given, photo: { ...resize(given.photo, ww, wh, k, false), space: w.photo.space } } as Doc;
-    measured = doc.relief?.mode === 'measured';
+    measured = doc.relief?.mode === 'measured' || (!!o.measureSidelit && !!o.sidelit?.length);
     session.cmd.load(measured ? { ...doc, relief: { ...doc.relief, mode: 'off' } } : doc);
     if (measured && o.renders) {
       if (!o.sidelit?.length) throw new Error('This document has a measured Texture: give its side-lit photos (sidelit) with each call that renders, or set_relief mode "off".');
@@ -122,7 +124,17 @@ export async function openHosted(o: OpenOptions): Promise<Hosted> {
       session.cmd.setRelief({ depth: doc.relief.depth, shadows: doc.relief.shadows });
       measured = false;
     } else if (measured) notes.push('The measured Texture is kept as given; it is measured again from sidelit on the calls that render.');
-  } else if (given) session.cmd.applySettings(given);
+  } else if (given) {
+    // Settings for this photo: Texture keeps its mode (a measured one is measured again below).
+    const m = (given as Partial<Doc>).relief?.mode === 'measured' || (!!o.measureSidelit && !!o.sidelit?.length);
+    session.cmd.applySettings(given, { keepTexture: true });
+    if (m && o.renders) {
+      if (!o.sidelit?.length) throw new Error('These settings have a measured Texture: give its side-lit photos (sidelit) with each call that renders, or set_relief mode "off".');
+      const r = session.cmd.getDoc().relief;
+      await measure(session, o.sidelit, limit);
+      if ((given as Partial<Doc>).relief) session.cmd.setRelief({ depth: r.depth, shadows: r.shadows });
+    }
+  }
   // Texture on at the light's size (a document the call's words did not show): again at Texture's.
   if (o.renders && limit === LIGHT_LIMIT && session.cmd.getDoc().relief.mode !== 'off' && Math.max(ww, wh) > TEXTURE_LIMIT) return openHosted({ ...o, texture: true });
   const h: Hosted = {
