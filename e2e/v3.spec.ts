@@ -2,6 +2,7 @@
 // the other choices apply in one tap and Undo takes them back; Compare splits the picture; the
 // API's autoLight is the same; without ?v3 the app is as it was.
 
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { neutralDoc, render, withSuggestion } from 'core';
 import { loadFixture } from '../packages/core/scripts/jpeg.ts';
@@ -33,6 +34,13 @@ test('v3: Smart lights a new photo, choices, Compare, modes, API', async ({ page
   await page.locator('[data-goal=dramatic]').click();
   await expect(page.locator('[data-goal=dramatic]')).toHaveClass(/current/);
   await expect(page.locator('[data-action=smart]')).toBeEnabled({ timeout: 60_000 });
+  // More photos, each lit by Smart, in one zip.
+  const dl = page.waitForEvent('download');
+  await page.locator('input[data-input="smart-many"]').setInputFiles([
+    { name: 'a.png', mimeType: 'image/png', buffer: png }, { name: 'b.png', mimeType: 'image/png', buffer: png }]);
+  const zip = readFileSync((await (await dl).path())!);
+  expect(zip.subarray(0, 2).toString()).toBe('PK');
+  await expect(page.locator('.notice')).toContainText('Lit 2 photos each with Smart');
   // Compare: a split line, then off.
   await page.locator('[data-action=compare]').click();
   await expect(page.locator('.split')).toBeVisible();
