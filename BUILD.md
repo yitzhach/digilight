@@ -95,6 +95,7 @@ digilight/
     gl/     WebGL2 preview:  context.ts  preview.ts  horizon-gpu.ts  shaders/*.glsl.ts
     web/    the app:  main.tsx  state.ts  canvas/*  panel/*  io/*  workers/*
     mcp/    Node:  server.ts  tools.ts  session.ts  picture.ts  image-io.ts  cli.ts   (Phase 7, D-080)
+    api/    the hosted Worker: routes.ts  mcp.ts  tools.ts  hosted.ts  jpeg.ts  png.ts  wasm/   (Phase 8, D-083)
   docs/     bakeoff.md  light-tools.md (the light tools: rules, state, a build spec for each)
   fixtures/ photos copied from v1 (testdata/photos, samples) + README
   bench/    relief-score.ts (v1 tools/realref/score.py in TypeScript), bakeoff/ (python, Phase 10)
