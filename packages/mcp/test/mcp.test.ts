@@ -12,6 +12,7 @@ import { loadFixture } from '../../core/scripts/jpeg.ts';
 import { encodePng } from '../../../e2e/png.ts';
 import { main } from '../src/cli.ts';
 import { decodePhoto, encodePicture } from '../src/image-io.ts';
+import { nodeIO } from '../src/node-io.ts';
 import { changes, Session } from '../src/session.ts';
 import { TOOLS } from '../src/tools.ts';
 
@@ -49,7 +50,7 @@ test('the tools are the brief\'s list; a change says what changed; a light added
   expect(TOOLS.map((t) => t.name)).toEqual(['open_image', 'list_looks', 'apply_look', 'describe_settings', 'get_settings', 'set_settings', 'add_light',
     'update_light', 'remove_light', 'set_relief', 'measure_relief', 'render_preview', 'compare', 'export_image', 'undo', 'reset']);
   for (const t of TOOLS) expect(t.description.length).toBeGreaterThan(20);
-  const s = new Session();
+  const s = new Session(nodeIO);
   expect(() => s.looks()).not.toThrow();
   expect(() => s.applyLook('gallery')).toThrow(/Open a photo first/);
   await s.open(PNG);

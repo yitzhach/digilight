@@ -5,14 +5,26 @@
 
 import {
   createCommands, guardKappa, measuredRelief, metrics, neutralDoc, pictureStats, render, withSettings,
-  type Doc, type Image, type Light, type Metrics, type PictureStats, type Region, type SidePhoto,
+  type Doc, type Image, type Light, type Metrics, type PictureStats, type Region, type SidePhoto, type Space,
 } from 'core';
-import { readFile } from 'node:fs/promises';
-import { decodePhoto, previewFile, type Decoded } from './image-io.ts';
-import { exportPicture, openSource, writeExport, type ExportOptions } from './picture.ts';
+import type { Decoded } from './image-io.ts';
+import type { ExportOptions, Source } from './render.ts';
 
-export interface Picture { data: Buffer; mimeType: string }
+export interface Picture { data: Uint8Array; mimeType: string }
 export interface Result { text: string; pictures?: Picture[] }
+
+/** What the session needs from where it runs (Phase 8's seam): Node reads files and encodes with
+ *  sharp (node-io.ts); the hosted Worker is given its photos and encodes PNG itself. */
+export interface SessionIO {
+  preview(img: Image, space: Space, format: 'jpeg' | 'png'): Promise<Picture>;
+  /** Files on this computer (Node only). */
+  openSource?(path: string): Promise<Source>;
+  readPhoto?(path: string): Promise<Decoded>;
+  exportTo?(path: string, photo: Decoded, picture: Image, doc: Doc, height: ReturnType<ReturnType<typeof createCommands>['getMeasured']>, opts: ExportOptions): Promise<{ text: string }>;
+  /** Hosted: nothing is kept between calls, so Texture's maps are built on every render. */
+  hosted?: boolean;
+  previewWidth?: number;
+}
 
 /** A document's settings as path to value, for saying what changed (number lists as one value). */
 function leaves(v: unknown, path: string, out: Map<string, string>): Map<string, string> {
@@ -50,6 +62,8 @@ export function describeMetrics(m: Metrics): string {
 
 export class Session {
   readonly cmd = createCommands();
+  readonly io: SessionIO;
+  constructor(io: SessionIO) { this.io = io; }
   private photo: Decoded | null = null;
   /** Pictures (by crop) whose estimated texture maps are made: core keeps them per picture. */
   private mapsMade = new WeakSet<object>();
@@ -86,14 +100,21 @@ export class Session {
    *  still to be made, which the next render_preview does). */
   private changed(before: Doc, extra = ''): Result {
     const d = this.doc, list = changes(before, d), warn: string[] = [];
-    if (!this.mapsReady(d)) warn.push('Texture is on: the next render_preview first builds its maps from the photo (about 15 s for a large photo; once per photo). The warnings below are for the light alone.');
+    if (!this.mapsReady(d)) warn.push(this.io.hosted
+      ? 'Texture is on: render_preview builds its maps from the photo on every call here (about 5 s at 1024 px). Adjust with the light alone, then add Texture. The warnings below are for the light alone.'
+      : 'Texture is on: the next render_preview first builds its maps from the photo (about 15 s for a large photo; once per photo). The warnings below are for the light alone.');
     const check = this.mapsReady(d) ? d : { ...d, relief: { ...d.relief, mode: 'off' as const } };
     warn.push(...this.renderDoc(check, Math.min(320, d.photo.width)).metrics.warnings);
     return { text: `${extra}${list.length ? `Changed:\n- ${list.join('\n- ')}` : 'Nothing changed.'}\n${warn.length ? `Warnings:\n- ${warn.join('\n- ')}` : 'Warnings: none'}` };
   }
 
   async open(path: string): Promise<Result> {
-    const s = await openSource(path), p = s.photo;
+    if (!this.io.openSource) throw new Error('open_image takes a file on this computer only here');
+    return this.openPhoto(await this.io.openSource(path));
+  }
+  /** A decoded photo (and a project's document and height) as the open photo. */
+  openPhoto(s: Source): Result {
+    const p = s.photo;
     const info = this.cmd.open({ ...p.image, space: p.space, sha256: p.sha256 });
     this.photo = p; this.mapsMade = new WeakSet();
     let note = '';
@@ -165,13 +186,16 @@ export class Session {
   async measureRelief(photos: { path: string; from?: number; elevation?: number }[], widthCm: number | undefined, onProgress: (text: string) => void): Promise<Result> {
     this.needPhoto();
     if (!photos.length || photos.length > 3) throw new Error('Give one to three side-lit photos.');
+    const read = this.io.readPhoto;
+    if (!read) throw new Error('measure_relief takes files on this computer only here');
     const side: SidePhoto[] = [];
-    for (const p of photos) {
-      const name = p.path.split(/[\\/]/).pop() ?? p.path;
-      let bytes: Uint8Array;
-      try { bytes = new Uint8Array(await readFile(p.path)); } catch { throw new Error(`No file at ${p.path}`); }
-      side.push({ image: (await decodePhoto(bytes, name)).image, ...(p.from === undefined ? {} : { from: p.from }), ...(p.elevation === undefined ? {} : { elevation: p.elevation }) });
-    }
+    for (const p of photos) side.push({ image: (await read(p.path)).image, ...(p.from === undefined ? {} : { from: p.from }), ...(p.elevation === undefined ? {} : { elevation: p.elevation }) });
+    return this.measureWith(side, widthCm, onProgress);
+  }
+  /** True Relief from decoded side-lit photos. */
+  measureWith(side: SidePhoto[], widthCm: number | undefined, onProgress: (text: string) => void): Result {
+    this.needPhoto();
+    if (!side.length || side.length > 3) throw new Error('Give one to three side-lit photos.');
     const before = this.doc;
     const t = this.cmd.measureRelief({ photos: side, ...(widthCm ? { widthCm } : {}), onProgress });
     const lines = t.photos.map((s, i) => `Photo ${i + 1}: light from ${s.from === null ? `${Math.round(s.axis.axisDeg)} (read from the photo${s.assumedEnd ? '; if raised parts look sunk, measure again with from + 180' : ''})` : s.from} deg, ${s.lineUp?.H ? `lined up (${s.lineUp.inliers} of ${s.lineUp.matches} matches agree${s.lineUp.errorPx === null ? '' : `, ${s.lineUp.errorPx.toFixed(1)} px`})` : 'taken from the same spot'}.`);
@@ -179,10 +203,10 @@ export class Session {
   }
 
   async preview(width?: number, region?: { x: number; y: number; width: number; height: number }, format: 'jpeg' | 'png' = 'jpeg'): Promise<Result> {
-    const p = this.needPhoto(), d = this.doc, w = width ?? Math.min(1280, d.photo.width);
+    const p = this.needPhoto(), d = this.doc, w = width ?? Math.min(this.io.previewWidth ?? 1280, d.photo.width);
     const slow = !this.mapsReady(d), t0 = performance.now();
     const r = this.renderDoc(d, w, region), ms = Math.round(performance.now() - t0);
-    const pic = await previewFile(r.image, p.space, format);
+    const pic = await this.io.preview(r.image, p.space, format);
     return {
       text: `Preview ${r.image.width} x ${r.image.height} px${region ? ` (a region of the ${w} px picture)` : ''} in ${ms} ms${slow ? ' (Texture\'s maps were built first)' : ''}.\n${describeMetrics(r.metrics)}`,
       pictures: [pic],
@@ -212,18 +236,22 @@ export class Session {
       text: `A (${name(a)}), B (${name(b)}) and their difference (four times brighter), ${A.width} x ${A.height} px.\n` +
         `Mean difference ${(sum / (3 * n)).toFixed(2)} levels; ${pc(moved / n)} of the picture differs by more than 4 levels.\n` +
         `Mean brightness (luma): A ${(la / n).toFixed(1)}, B ${(lb / n).toFixed(1)}.`,
-      pictures: [await previewFile(A, p.space), await previewFile(B, p.space), await previewFile({ data: diff, width: A.width, height: A.height }, p.space)],
+      pictures: [await this.io.preview(A, p.space, 'jpeg'), await this.io.preview(B, p.space, 'jpeg'), await this.io.preview({ data: diff, width: A.width, height: A.height }, p.space, 'jpeg')],
     };
   }
 
   async exportImage(path: string, opts: ExportOptions): Promise<Result> {
     const p = this.needPhoto(), d = this.doc;
+    if (!this.io.exportTo) throw new Error('export_image writes a file on this computer only here');
     const format = opts.format ?? (/\.png$/i.test(path) ? 'png' : 'jpeg');
     if (!this.mapsReady(d)) this.mapsMade.add(this.cmd.picture().data); // made by the render below
-    const { file, record } = await exportPicture(p, this.cmd.picture(), d, this.cmd.getMeasured(), { ...opts, format });
-    const json = await writeExport(path, file, record);
+    const { text } = await this.io.exportTo(path, p, this.cmd.picture(), d, this.cmd.getMeasured(), { ...opts, format });
+    return { text: `${text}\n${this.warnings(d)}` };
+  }
+  /** The warnings of a 640 px render of `d`, as a line or a list. */
+  warnings(d: Doc = this.doc): string {
     const m = this.renderDoc(d, Math.min(640, d.photo.width)).metrics;
-    return { text: `Saved ${path} (${record.picture.width} x ${record.picture.height}, ${format.toUpperCase()}) and its record ${json}.\nPicture pixels SHA-256 ${record.picture.pixelsSha256}.\n${m.warnings.length ? `Warnings:\n- ${m.warnings.join('\n- ')}` : 'Warnings: none'}` };
+    return m.warnings.length ? `Warnings:\n- ${m.warnings.join('\n- ')}` : 'Warnings: none';
   }
 
   undo(): Result { this.needPhoto(); const before = this.doc; this.cmd.undo(); return this.changed(before, 'Undone.\n'); }

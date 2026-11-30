@@ -6,6 +6,7 @@
 // Run: node packages/mcp/src/server.ts
 
 import { createInterface } from 'node:readline';
+import { nodeIO } from './node-io.ts';
 import { Session } from './session.ts';
 import { INSTRUCTIONS, TOOLS } from './tools.ts';
 
@@ -13,7 +14,7 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 type Id = string | number | null;
 interface Message { jsonrpc?: string; id?: Id; method?: string; params?: Record<string, unknown> }
 
-const session = new Session();
+const session = new Session(nodeIO);
 const send = (m: object) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
 
 async function call(params: Record<string, unknown> | undefined): Promise<object> {
@@ -24,7 +25,7 @@ async function call(params: Record<string, unknown> | undefined): Promise<object
   const progress = (message: string) => { if (token !== undefined) send({ method: 'notifications/progress', params: { progressToken: token, progress: ++step, message } }); };
   try {
     const r = await tool.run(session, (params?.arguments as Record<string, unknown> | undefined) ?? {}, progress);
-    return { content: [{ type: 'text', text: r.text }, ...(r.pictures ?? []).map((p) => ({ type: 'image', data: p.data.toString('base64'), mimeType: p.mimeType }))] };
+    return { content: [{ type: 'text', text: r.text }, ...(r.pictures ?? []).map((p) => ({ type: 'image', data: Buffer.from(p.data).toString('base64'), mimeType: p.mimeType }))] };
   } catch (e) {
     return { content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true };
   }

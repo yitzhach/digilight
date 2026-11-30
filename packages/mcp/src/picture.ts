@@ -5,19 +5,13 @@
 // pixels' and file's. The decoded pixels' hash lets `verify` tell a decoder from a renderer.
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { guardKappa, measuredRelief, render, renderWithWall, unpackHeight, type Doc, type Image, type MeasuredHeight } from 'core';
+import { unpackHeight, type Doc, type Image, type MeasuredHeight } from 'core';
 import sharp from 'sharp';
 import { unpackProject } from '../../web/src/io/project.ts';
 import { decodePhoto, encodePicture, sha256, type Decoded } from './image-io.ts';
+import { makeRecord, renderPicture, type ExportOptions, type ExportRecord, type Source } from './render.ts';
 
-export interface ExportRecord {
-  app: 'DigiLight 2'; exported: string; document: Doc;
-  photo: { name: string; sha256: string; pixelsSha256: string; width: number; height: number; space: string };
-  picture: { width: number; height: number; format: 'jpeg' | 'png'; quality?: number; pixelsSha256: string; fileSha256: string };
-}
-
-/** A photo, or a project's photo with its document and measured height. */
-export interface Source { photo: Decoded; doc: Doc | null; height: MeasuredHeight | null; project: boolean }
+export type { ExportOptions, ExportRecord, Source } from './render.ts';
 
 const base = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
@@ -36,14 +30,7 @@ export async function openSource(path: string): Promise<Source> {
   return { photo: await decodePhoto(p.photo.bytes, p.photo.name), doc: p.doc, height, project: true };
 }
 
-/** The picture as the app's export renders it (`width`: the piece's, as there). */
-export function renderPicture(picture: Image, doc: Doc, height: MeasuredHeight | null, width?: number): Image {
-  const kappa = guardKappa(picture, doc);
-  const relief = doc.relief.mode === 'measured' && height ? measuredRelief(height) : undefined;
-  return (doc.wall.on ? renderWithWall : render)(picture, doc, { ...(width === undefined ? {} : { width }), kappa, ...(relief ? { relief } : {}) }); // tool:wall
-}
-
-export interface ExportOptions { width?: number; format?: 'jpeg' | 'png'; quality?: number }
+export { renderPicture };
 
 /** The encoded picture and its record. */
 export async function exportPicture(photo: Decoded, picture: Image, doc: Doc, height: MeasuredHeight | null, opts: ExportOptions = {}): Promise<{ file: Buffer; record: ExportRecord }> {
@@ -52,14 +39,7 @@ export async function exportPicture(photo: Decoded, picture: Image, doc: Doc, he
   if (!(quality > 0 && quality <= 1)) throw new Error('quality must be over 0 and at most 1');
   const img = renderPicture(picture, doc, height, opts.width);
   const file = await encodePicture(img, photo.space, format, quality);
-  return {
-    file,
-    record: {
-      app: 'DigiLight 2', exported: new Date().toISOString(), document: doc,
-      photo: { name: photo.name, sha256: photo.sha256, pixelsSha256: photo.pixelsSha256, width: doc.photo.width, height: doc.photo.height, space: photo.space },
-      picture: { width: img.width, height: img.height, format, ...(format === 'jpeg' ? { quality } : {}), pixelsSha256: sha256(img.data as Uint8ClampedArray), fileSha256: sha256(file) },
-    },
-  };
+  return { file, record: makeRecord(photo, doc, img, format, quality, sha256(img.data as Uint8ClampedArray), sha256(file)) };
 }
 
 /** Writes the picture at `path` and its record beside it (the same name, .json). */

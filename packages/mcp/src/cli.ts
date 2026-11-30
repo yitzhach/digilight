@@ -81,6 +81,11 @@ async function verifyCmd(args: string[]): Promise<number> {
   if (r.app !== 'DigiLight 2' || !r.document || !r.picture?.pixelsSha256) { out(`${recordPath} is not a DigiLight export record.`); return 1; }
   const s = await openSource(photoPath);
   if (s.photo.sha256 !== r.photo.sha256) { out(`Not the same photo: ${photoPath} is not the file the record was made from (its SHA-256 differs).`); return 1; }
+  const w = r.photo.worked;
+  if (w && (w.width !== r.photo.width || w.height !== r.photo.height)) {
+    out(`Not verified here: the hosted DigiLight made this picture from a ${w.width} x ${w.height} copy of the ${r.photo.width} x ${r.photo.height} photo (docs/phase-8.md), so it is close to the full-size picture, not the same pixels. Photos up to 2048 px (1024 with Texture) verify exactly.`);
+    return 1;
+  }
   const decoder = r.photo.pixelsSha256 !== undefined && r.photo.pixelsSha256 !== s.photo.pixelsSha256;
   if (r.document.relief.mode === 'measured' && !s.height) { out('The record has a measured texture: give its .digilight project instead of the photo.'); return 1; }
   const cmd = opened({ ...s, doc: null });
