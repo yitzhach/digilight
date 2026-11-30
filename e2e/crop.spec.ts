@@ -75,7 +75,7 @@ test('a cropped picture equals core, and a project saved and reopened exports th
   const file = (await (await dl).path())!;
   await page.reload();
   await page.locator('header input[type=file]').setInputFiles({ name: 'other.png', mimeType: 'image/png', buffer: encodePng(smallOf('door-flat-crop.jpg', 300)) });
-  await page.waitForFunction((s) => (window as any).digilight.getDoc().photo.sha256 !== s, sha(png));
+  await page.waitForFunction((s) => { try { return (window as any).digilight.getDoc().photo.sha256 !== s; } catch { return false; } }, sha(png));
   await page.locator('header input[type=file]').setInputFiles(file);
   await waitPhoto(page, sha(png));
   expect(await getDoc(page)).toEqual(doc);
