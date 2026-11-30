@@ -10,6 +10,7 @@ import { metrics, type Metrics } from './metrics.ts';
 import { measuredRelief, measureFromPhotos, reliefSize, type MeasuredHeight, type SidePhoto, type TrueRelief } from './relief/index.ts';
 import { render as renderImage, type Image, type Region } from './render.ts';
 import { settingsOf, withSettings, type Settings } from './settings.ts';
+import { suggest, withSuggestion, type SmartOptions, type Suggestion } from './smart.ts';
 import { cropProblem, cropSize, isWholeFrame, warpCrop, type Corners } from './warp.ts';
 import { describe as describeDoc, neutralDoc, parseDoc, RELIEF, type Doc, type Light, type Setting } from './schema.ts';
 
@@ -153,6 +154,14 @@ export function createCommands() {
     applySettings: (input: unknown, opts?: { keepTexture?: boolean }): Doc =>
       clone(commit(withSettings(current(), input, heightFor(current()) !== null, opts?.keepTexture === true))),
     looks: () => LOOKS.map((l) => ({ id: l.id, label: l.label })),
+    /** Smart (v3, D-081): the looks ranked for this photo and a goal, each with its strength,
+     *  flip, Brightness and a sentence on why. Changes nothing. */
+    suggest: (opts?: SmartOptions) => {
+      const d = current();
+      return suggest(pictureFor(d), d, { hasMeasured: heightFor(d) !== null, ...opts });
+    },
+    /** A suggestion (from suggest) onto the document, one step. */
+    applySuggestion: (s: Pick<Suggestion, 'look' | 'strength' | 'flip' | 'exposure' | 'texture'>): Doc => clone(commit(withSuggestion(current(), s))),
     applyLook: (id: string, opts?: LookOptions): Doc => clone(commit(withLook(current(), id, opts))),
     addLight(partial: Partial<Omit<Light, 'id'>> = {}): Doc {
       const d = current(), ids = new Set(d.lights.map((l) => l.id));

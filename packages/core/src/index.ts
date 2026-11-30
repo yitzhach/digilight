@@ -6,6 +6,7 @@ export { guardKappa } from './guard.ts';
 export { direction, prepareLighting, type Lighting } from './light.ts';
 export { resampleRegion, thumbnail } from './resample.ts';
 export { LOOKS, lookOf, withLook, type Look, type LookMatch, type LookOptions } from './looks.ts';
+export { analyse, explain, GOAL_LABELS, GOALS, suggest, withSuggestion, type Analysis, type Goal, type SmartOptions, type Suggestion } from './smart.ts';
 export { metrics, pictureStats, type Metrics, type PictureStats } from './metrics.ts';
 export * from './relief/index.ts';
 export { isNeutral, outputSize, reliefFor, render, type Image, type Region, type RenderOptions } from './render.ts';
