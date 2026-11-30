@@ -5,7 +5,7 @@
 // and flip, a Brightness (finish.exposure) that puts the picture at the photo's brightness, and,
 // for the texture goal, Texture on. Ported in spirit from v1's Analyze (src/auto.js). Pure.
 
-import { DEG, datan2, dln } from './dmath.ts';
+import { DEG, datan2, dexp2, dln } from './dmath.ts';
 import { guardKappa } from './guard.ts';
 import { LOOKS, withLook } from './looks.ts';
 import { render } from './render.ts';
@@ -53,12 +53,24 @@ const lin = (code: number) => decodeTable[code]!;
 
 /** Mean linear luma of a picture's thirds and its middle and rim, and its display percentiles. */
 interface Read { L: number; left: number; right: number; top: number; bottom: number; mid: number; rim: number; p50: number; blown: number; crushed: number }
-function read(img: Image): Read {
-  const { data: d, width: W, height: H } = img, hist = new Uint32Array(256);
+/** Display luma code after multiplying the light by `gain` (an estimate of Brightness, read from
+ *  a render without it, so each try is rendered once). */
+function gainTable(gain: number): Uint8Array {
+  const t = new Uint8Array(256);
+  for (let c = 0; c < 256; c++) {
+    const v = lin(c) * gain;
+    let lo = 0, hi = 255;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (lin(mid) < v) lo = mid + 1; else hi = mid; }
+    t[c] = lo;
+  }
+  return t;
+}
+function read(img: Image, gain = 1): Read {
+  const { data: d, width: W, height: H } = img, hist = new Uint32Array(256), map = gain === 1 ? null : gainTable(gain);
   let L = 0, l = 0, r = 0, t = 0, b = 0, m = 0, e = 0, nl = 0, nr = 0, nt = 0, nb = 0, nm = 0, ne = 0, hi = 0, lo = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const p = 4 * (y * W + x), v = 0.2126 * lin(d[p]!) + 0.7152 * lin(d[p + 1]!) + 0.0722 * lin(d[p + 2]!);
-    const Y = Math.round(0.2126 * d[p]! + 0.7152 * d[p + 1]! + 0.0722 * d[p + 2]!);
+    const p = 4 * (y * W + x), v = gain * (0.2126 * lin(d[p]!) + 0.7152 * lin(d[p + 1]!) + 0.0722 * lin(d[p + 2]!));
+    const Y0 = Math.round(0.2126 * d[p]! + 0.7152 * d[p + 1]! + 0.0722 * d[p + 2]!), Y = map ? map[Y0]! : Y0;
     hist[Y]!++; if (Y >= 250) hi++; else if (Y <= 5) lo++;
     L += v;
     const u = (x + 0.5) / W, w = (y + 0.5) / H;
@@ -81,7 +93,7 @@ function pct(img: Image, q: number): number {
 }
 
 export function analyse(photo: Image): Analysis {
-  const s = thumbnail(photo, SMALL), R = read(s), { data: d, width: W, height: H } = s;
+  const s = smallOf(photo), R = read(s), { data: d, width: W, height: H } = s;
   // The structure tensor of display luma: the main direction of the gradients is across the strokes.
   const Y = new Float64Array(W * H);
   let cr = 0, cb = 0, nc = 0;
@@ -134,11 +146,31 @@ const TARGET = (a: Analysis, goal: Goal) => {
   return goal === 'dramatic' ? base * 0.82 : base;
 };
 
+const smalls = new WeakMap<Uint8ClampedArray, Image>();
+/** The photo's small copy (long side SMALL), made once per photo. */
+function smallOf(photo: Image): Image {
+  let s = smalls.get(photo.data);
+  if (!s) smalls.set(photo.data, s = thumbnail(photo, SMALL));
+  return s;
+}
+
+/** Each try's render without Brightness, kept per photo and per everything else in the document
+ *  (it does not depend on the goal): a second goal on the same photo is quick. */
+const probes = new WeakMap<Uint8ClampedArray, { key: string; shots: Map<string, Image> }>();
+function probeOf(small: Image, d: Doc, id: string): Image {
+  const key = JSON.stringify({ ...d, ambient: null, lights: null, finish: { ...d.finish, exposure: 0 } });
+  let c = probes.get(small.data);
+  if (!c || c.key !== key) probes.set(small.data, c = { key, shots: new Map() });
+  let img = c.shots.get(id);
+  if (!img) c.shots.set(id, img = render(small, { ...d, finish: { ...d.finish, exposure: 0 } }, { kappa: 1 }));
+  return img;
+}
+
 /** Ranks the looks for this photo and goal. `doc` gives the photo and keeps Finish but Brightness. */
 export function suggest(photo: Image, doc: Doc, opts: SmartOptions = {}): { analysis: Analysis; goal: Goal; suggestions: Suggestion[] } {
   const goal = opts.goal ?? 'natural', count = opts.count ?? 4;
   if (!GOALS.includes(goal)) throw new Error(`goal must be one of ${GOALS.join(', ')}`);
-  const a = analyse(photo), small = thumbnail(photo, SMALL), P = read(small);
+  const a = analyse(photo), small = smallOf(photo), P = read(small);
   const sp = { ...doc.photo, width: small.width, height: small.height };
   delete (sp as { crop?: unknown }).crop;
   const base: Doc = { ...doc, photo: sp, relief: { ...doc.relief, mode: 'off' }, wall: { ...doc.wall, on: false } };
@@ -148,10 +180,9 @@ export function suggest(photo: Image, doc: Doc, opts: SmartOptions = {}): { anal
     if (look.id === 'original') continue;
     for (const flip of [false, true]) for (const strength of STRENGTHS) {
       const d0 = withLook(base, look.id, { strength, flip });
-      const probe = read(render(small, { ...d0, finish: { ...d0.finish, exposure: 0 } }, { kappa: 1 }));
-      const exposure = Math.round(clamp(log2(tLin / lin(Math.max(1, probe.p50))), -1, 1.5) * 20) / 20;
-      const d = { ...d0, finish: { ...d0.finish, exposure } };
-      const img = render(small, d, { kappa: 1 }), R = read(img);
+      const shot = probeOf(small, d0, `${look.id} ${flip} ${strength}`);
+      const exposure = Math.round(clamp(log2(tLin / lin(Math.max(1, read(shot).p50))), -1, 1.5) * 20) / 20;
+      const R = read(shot, dexp2(exposure));
       let score = (PRIOR[goal][look.id] ?? 1) + (flip ? 0.002 : 0); // a near tie keeps the look as drawn
       score += 300 * Math.max(0, R.blown - a.blown - 0.002) + 300 * Math.max(0, R.crushed - a.crushed - 0.002);
       score += 0.5 * Math.abs(exposure);
@@ -172,13 +203,15 @@ export function suggest(photo: Image, doc: Doc, opts: SmartOptions = {}): { anal
       const prev = best.get(look.id);
       if (!prev || score < prev.score) {
         const texture = goal === 'texture' ? (opts.hasMeasured ? 'measured' : 'estimated') : 'keep';
-        best.set(look.id, { look: look.id, label: flip ? mirrored(look.label) : look.label, strength, flip, exposure, texture, score: Math.round(score * 1000) / 1000, why: '', image: img });
+        best.set(look.id, { look: look.id, label: flip ? mirrored(look.label) : look.label, strength, flip, exposure, texture, score: Math.round(score * 1000) / 1000, why: '', image: shot });
       }
     }
   }
   const ranked = [...best.values()].sort((x, y) => x.score - y.score).slice(0, count);
-  // The whites guard on the full photo, for the ones offered.
+  // The whites guard on the full photo, and the picture with its Brightness, for the ones offered.
   for (const s of ranked) {
+    const d = withSuggestion(base, { ...s, texture: 'keep' });
+    s.image = render(small, d, { kappa: 1 });
     const k = guardKappa(photo, withSuggestion(doc, s));
     if (k < 1) s.score = Math.round((s.score + 0.3 * (1 - k)) * 1000) / 1000;
     s.why = explain(a, s, goal);
