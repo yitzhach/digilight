@@ -133,11 +133,11 @@ export function preview(d: Doc): void { batch(() => { shown.value = d; live.valu
 /** Opens a photo file: a neutral document, or `saved` (and its measured height and versions) if
  *  it belongs to this photo. `keep`: autosave the photo (a new photo or a project; not the
  *  autosave itself). */
-let opening: Promise<void> = Promise.resolve(), opens = 0;
+let opening: Promise<void> = Promise.resolve(), opens = 0, started = 0;
 export function openFile(...a: Parameters<typeof openOne>): Promise<void> {
   // One at a time: a second photo opened while the first decodes would mix the two (one's
   // document with the other's picture). The top bar stays busy until the last is on screen.
-  opens++; busy.value = 'Opening the photo…';
+  opens++; started++; busy.value = 'Opening the photo…';
   const mine = opening.then(() => openOne(...a)).finally(() => { if (--opens === 0) busy.value = null; });
   opening = mine.catch(() => {});
   return mine;
@@ -181,6 +181,7 @@ async function openOne(blob: Blob, name?: string, saved?: Doc | null, measured?:
 
 /** Reopens the autosaved photo and document, if any. */
 export async function restore(): Promise<void> {
-  const s = await loadSaved();
-  if (s) await openFile(s.photo, s.name, s.doc, s.measured, false, s.versions);
+  // A photo chosen while the autosave was read wins: the autosave is not reopened over it.
+  const n = started, s = await loadSaved();
+  if (s && n === started) await openFile(s.photo, s.name, s.doc, s.measured, false, s.versions);
 }
