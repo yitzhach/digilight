@@ -93,3 +93,6 @@
 
 ## Phase 7: AI access, local
 - `packages/mcp`: an MCP server over stdio with the sixteen tools and instructions that teach the loop, and the `digilight` command line (render, looks, describe, verify), on the reference renderer with sharp; the export record gains the decoded photo's SHA-256; `e2e/mcp.spec.ts` is the gate (D-080).
+
+## v3: Easy, Smart, Pro (behind ?v3)
+- Smart picks the light for a goal and says why (core `suggest`, MCP `auto_light`, `digilight.autoLight`); Easy is the looks, Brightness and Save; Pro is the full panel; Compare splits the picture (D-081, `docs/v3.md`).
