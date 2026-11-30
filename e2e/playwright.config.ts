@@ -20,7 +20,5 @@ export default defineConfig({
     { command: 'vite --config vite.config.ts', port: 5179, reuseExistingServer: true },
     { command: 'pnpm --dir ../packages/web exec vite --port 5180 --strictPort', port: 5180, reuseExistingServer: true },
     { command: 'pnpm --dir ../packages/web exec vite build && pnpm --dir ../packages/web exec vite preview --port 5181 --strictPort', port: 5181, reuseExistingServer: true, timeout: 180_000 },
-    // The hosted DigiLight (Phase 8) in the Worker's own runtime, with a key for tests only (api.spec.ts).
-    { command: 'pnpm --dir ../packages/api exec wrangler dev -c wrangler.jsonc --port 8790 --var DIGILIGHT_API_KEY:e2e-key-for-wrangler-dev-only-0123456789 --show-interactive-dev-session=false', port: 8790, reuseExistingServer: true, timeout: 120_000, env: { WRANGLER_SEND_METRICS: 'false' } },
   ],
 });
