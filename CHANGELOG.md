@@ -93,3 +93,6 @@
 
 ## Phase 7: AI access, local
 - `packages/mcp`: an MCP server over stdio with the sixteen tools and instructions that teach the loop, and the `digilight` command line (render, looks, describe, verify), on the reference renderer with sharp; the export record gains the decoded photo's SHA-256; `e2e/mcp.spec.ts` is the gate (D-080).
+
+## Phase 8: AI access, hosted
+- `packages/api`, the Worker `studio-digilight-api` (not deployed yet: Isaac's steps, `docs/phase-8.md` section 10): `POST /v1/render` (a photo and a document to a PNG and its record) and a stateless remote MCP server with the local server's tools, behind one key; JPEG by libjpeg-turbo in WebAssembly (sharp's pixels exactly), PNG in TypeScript; photos up to 2048 px worked at their own size (1024 with Texture), larger ones from a copy decoded a few rows at a time; measured Texture stays on the computer (memory); `e2e/api.spec.ts` against `wrangler dev` and `test/memory.test.ts` are the gate (D-083, D-084)

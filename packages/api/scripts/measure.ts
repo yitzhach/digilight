@@ -14,11 +14,10 @@ import { handle } from '../src/routes.ts';
 import { FIX } from '../test/setup.ts';
 
 const KEY = 'k'.repeat(40);
-const CASES: Record<string, () => Promise<{ photo: Uint8Array; document?: unknown; sidelit?: Uint8Array[] }>> = {
+const CASES: Record<string, () => Promise<{ photo: Uint8Array; document?: unknown }>> = {
   /** A 24 MP JPEG (6000 x 4000 from the painting), the light at 2048 px. */
   'light-2048': async () => ({ photo: await big(), document: { lights: [{ id: 'light-1', pos: [-1.5, 0.3, 0.6], aim: [0.5, 0.5] }] } }),
   'texture-estimated-1024': async () => ({ photo: await big(), document: { relief: { mode: 'estimated', depth: 0.004, shadows: 0.5 }, lights: [{ id: 'light-1', pos: [-1.5, 0.3, 0.2], aim: [0.5, 0.5] }] } }),
-  'texture-measured-1024': async () => ({ photo: new Uint8Array(readFileSync(FIX + 'door-flat.jpg')), sidelit: [new Uint8Array(readFileSync(FIX + 'door-sun.jpg'))], document: { lights: [{ id: 'light-1', pos: [-1.5, 0.3, 0.2], aim: [0.5, 0.5] }] } }),
 };
 
 /** Made by the parent process (sharp's own peak must not count), read by the case's. */
@@ -31,11 +30,10 @@ const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
 async function one(name: string): Promise<void> {
   const c = await CASES[name]!();
   const json = process.argv[3] === 'json';
-  const body = json ? JSON.stringify({ photoBase64: b64(c.photo), document: c.document, ...(c.sidelit ? { sidelit: c.sidelit.map((s) => ({ photoBase64: b64(s) })) } : {}) }) : new FormData();
+  const body = json ? JSON.stringify({ photoBase64: b64(c.photo), document: c.document }) : new FormData();
   if (body instanceof FormData) {
     body.append('photo', new Blob([c.photo as Uint8Array<ArrayBuffer>]), 'photo.jpg');
     if (c.document) body.append('document', JSON.stringify(c.document));
-    for (const s of c.sidelit ?? []) body.append('sidelit', new Blob([s as Uint8Array<ArrayBuffer>]), 'side.jpg');
   }
   const req = () => new Request('https://api.test/v1/render', { method: 'POST', headers: { authorization: `Bearer ${KEY}`, ...(json ? { 'content-type': 'application/json' } : {}) }, body });
   // Warm up first, as a Worker that has answered before: compiling the decoder's WebAssembly
@@ -60,7 +58,9 @@ if (arg) await one(arg);
 else {
   const file = join(mkdtempSync(join(tmpdir(), 'digilight-measure-')), 'big.jpg');
   writeFileSync(file, await big());
-  const run = (...a: string[]) => process.stdout.write(execFileSync(process.execPath, ['--expose-gc', me, ...a], { encoding: 'utf8', env: { ...process.env, BIG: file } }));
+  const rows: { peakGrewMB: number }[] = [];
+  const run = (...a: string[]) => { const o = execFileSync(process.execPath, ['--expose-gc', me, ...a], { encoding: 'utf8', env: { ...process.env, BIG: file } }); process.stdout.write(o); rows.push(JSON.parse(o)); };
   for (const name of Object.keys(CASES)) run(name);
   run('light-2048', 'json');
+  if (rows.some((r) => r.peakGrewMB >= 100)) { console.log('FAIL: a request grew the peak by 100 MB or more'); process.exitCode = 1; }
 }

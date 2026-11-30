@@ -2,16 +2,16 @@
 // Stateless: the photo comes with every call (a URL or base64), with the document the agent has;
 // a session is made for the call and dropped after it. A document of this photo is moved onto the
 // working copy (its crop scaled) and back to the file's size in the reply, so the app opens it as
-// it is; anything else goes on as Paste settings does. A measured Texture is measured again from
-// its side-lit photos (`sidelit`) on the calls that render; the others keep it as given.
+// it is; anything else goes on as Paste settings does. A measured Texture does not render here
+// (measuring takes about 150 MB, over a Worker's 128; D-083): the calls that do not render keep it
+// as given, the ones that render say to switch it off or use DigiLight on a computer.
 
-import { cropSize, type Corners, type Doc, type SidePhoto } from 'core';
+import { cropSize, type Corners, type Doc } from 'core';
 import { Session, type SessionIO } from '../../mcp/src/session.ts';
 import { encodePng } from './png.ts';
-import { readPhoto, TEXTURE_LIMIT, LIGHT_LIMIT, MAX_BYTES, type Worked } from './photo.ts';
+import { LIGHT_LIMIT, MAX_BYTES, readPhoto, TEXTURE_LIMIT, type Worked } from './photo.ts';
 
 export interface PhotoRef { photoUrl?: unknown; photoBase64?: unknown }
-export interface SideRef extends PhotoRef { from?: unknown; elevation?: unknown }
 export interface Bytes { bytes: Uint8Array; name: string }
 
 /** A photo's bytes: https URL (25 MB, 10 s) or base64. */
@@ -92,16 +92,16 @@ export interface Hosted {
 }
 
 export interface OpenOptions {
-  photo: Bytes; document?: unknown; sidelit?: (Bytes & { from?: number; elevation?: number })[];
-  /** The call renders (preview, compare, export, measure): a measured Texture is measured again. */
+  photo: Bytes; document?: unknown;
+  /** The call renders (preview, compare, export): a measured Texture is refused. */
   renders: boolean; texture: boolean;
-  /** POST /v1/render: side-lit photos given mean a measured Texture, whatever the document says. */
-  measureSidelit?: boolean;
 }
+
+export const MEASURED_HERE = 'This document has a measured Texture (True Relief), which the hosted DigiLight cannot render: measuring takes about 150 MB, over the 128 MB it has. Use DigiLight on a computer (the app, or its MCP server), or set_relief mode "off" (or "estimated") to work on it here.';
 
 /** The session for one call: the working copy open, the document on it. */
 export async function openHosted(o: OpenOptions): Promise<Hosted> {
-  const limit = o.texture || o.sidelit?.length ? TEXTURE_LIMIT : LIGHT_LIMIT;
+  const limit = o.texture ? TEXTURE_LIMIT : LIGHT_LIMIT;
   const w = await readPhoto(o.photo.bytes, o.photo.name, limit), session = new Session(io(w)), notes = [...w.warnings];
   const openText = session.openPhoto({ photo: w.photo, doc: null, height: null, project: false }).text;
   const { width: fw, height: fh } = w.file, { width: ww, height: wh } = w.photo.image;
@@ -116,24 +116,14 @@ export async function openHosted(o: OpenOptions): Promise<Hosted> {
     else if (src[0] === ww && src[1] === wh) k = 1;
     else throw new Error(`The document is for this photo at ${src[0]} x ${src[1]} px; the file is ${fw} x ${fh}.`);
     const doc = { ...given, photo: { ...resize(given.photo, ww, wh, k, false), space: w.photo.space } } as Doc;
-    measured = doc.relief?.mode === 'measured' || (!!o.measureSidelit && !!o.sidelit?.length);
+    measured = doc.relief?.mode === 'measured';
+    if (measured && o.renders) throw new Error(MEASURED_HERE);
     session.cmd.load(measured ? { ...doc, relief: { ...doc.relief, mode: 'off' } } : doc);
-    if (measured && o.renders) {
-      if (!o.sidelit?.length) throw new Error('This document has a measured Texture: give its side-lit photos (sidelit) with each call that renders, or set_relief mode "off".');
-      await measure(session, o.sidelit, limit);
-      session.cmd.setRelief({ depth: doc.relief.depth, shadows: doc.relief.shadows });
-      measured = false;
-    } else if (measured) notes.push('The measured Texture is kept as given; it is measured again from sidelit on the calls that render.');
+    if (measured) notes.push('The measured Texture is kept as given: the hosted DigiLight cannot render it (calls that render need Texture off or estimated).');
   } else if (given) {
-    // Settings for this photo: Texture keeps its mode (a measured one is measured again below).
-    const m = (given as Partial<Doc>).relief?.mode === 'measured' || (!!o.measureSidelit && !!o.sidelit?.length);
+    // Settings for this photo: Texture keeps its mode (a measured one has no height here: off).
+    if ((given as Partial<Doc>).relief?.mode === 'measured' && o.renders) throw new Error(MEASURED_HERE);
     session.cmd.applySettings(given, { keepTexture: true });
-    if (m && o.renders) {
-      if (!o.sidelit?.length) throw new Error('These settings have a measured Texture: give its side-lit photos (sidelit) with each call that renders, or set_relief mode "off".');
-      const r = session.cmd.getDoc().relief;
-      await measure(session, o.sidelit, limit);
-      if ((given as Partial<Doc>).relief) session.cmd.setRelief({ depth: r.depth, shadows: r.shadows });
-    }
   }
   // Texture on at the light's size (a document the call's words did not show): again at Texture's.
   if (o.renders && limit === LIGHT_LIMIT && session.cmd.getDoc().relief.mode !== 'off' && Math.max(ww, wh) > TEXTURE_LIMIT) return openHosted({ ...o, texture: true });
@@ -147,14 +137,4 @@ export async function openHosted(o: OpenOptions): Promise<Hosted> {
     },
   };
   return h;
-}
-
-/** True Relief from side-lit photos, each reduced like the flat photo. */
-export async function measure(session: Session, sidelit: NonNullable<OpenOptions['sidelit']>, limit: number): Promise<string> {
-  const side: SidePhoto[] = [];
-  for (const s of sidelit) {
-    const w = await readPhoto(s.bytes, s.name, limit);
-    side.push({ image: w.photo.image, ...(s.from === undefined ? {} : { from: s.from }), ...(s.elevation === undefined ? {} : { elevation: s.elevation }) });
-  }
-  return session.measureWith(side, undefined, () => undefined).text;
 }

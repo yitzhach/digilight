@@ -3,8 +3,6 @@
   "name": "studio-digilight-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-11",
-  // Texture measured from a side-lit photo takes about 16 s of CPU (docs/phase-8.md section 7).
-  "limits": { "cpu_ms": 60000 },
   "observability": { "enabled": true },
   "previews": {}
 }

@@ -11,6 +11,7 @@ import { FIX } from './setup.ts';
 import { encodePng as nodePng } from '../../../e2e/png.ts';
 import { decodePhoto } from '../../mcp/src/image-io.ts';
 import { exportPicture } from '../../mcp/src/picture.ts';
+import { TOOLS as LOCAL_TOOLS } from '../../mcp/src/tools.ts';
 import { handle } from '../src/routes.ts';
 
 const KEY = 'k'.repeat(40), env = { DIGILIGHT_API_KEY: KEY };
@@ -74,6 +75,12 @@ test('a photo over 2048 px is worked at 2048, and its document stays the file\'s
   expect(j.record.document.photo.width).toBe(3000);
   expect([j.record.picture.width, j.record.picture.height]).toEqual([1536, 2048]);
   expect(j.warnings.join(' ')).toMatch(/close to the app's/);
+  // A crop made in the app on the full-size file: moved onto the copy, and back unchanged.
+  const crop = { corners: [[300, 400], [2700, 380], [2720, 3600], [280, 3620]], source: [3000, 4000] };
+  const doc = { ...j.record.document, photo: { ...j.record.document.photo, crop, width: 2420, height: 3220 } };
+  const cut = await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'set_settings', arguments: { photoBase64: Buffer.from(big).toString('base64'), document: doc, values: { 'finish.contrast': 0.1 } } } });
+  const back = ((await cut.json()) as { result: { structuredContent?: { document: { photo: { crop: unknown; width: number } } }; content: { text: string }[] } }).result;
+  expect(back.structuredContent?.document.photo.crop, back.content[0]!.text).toEqual(crop);
   const wide = await post('/v1/render', { photoBase64: Buffer.from(big).toString('base64'), width: 3000 });
   expect((await wide.json()).error.message).toMatch(/up to 1536 px wide/);
 });
@@ -89,7 +96,9 @@ test('MCP: every tool, stateless, the document going back and forth', async () =
   expect(init.instructions).toMatch(/keeps nothing between calls/);
   expect((await post('/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   const names = (await rpc('tools/list')).tools!.map((t) => t.name);
-  expect(names).toEqual(['open_image', 'list_looks', 'apply_look', 'describe_settings', 'get_settings', 'set_settings', 'add_light', 'update_light', 'remove_light', 'set_relief', 'measure_relief', 'render_preview', 'compare', 'export_image', 'reset']);
+  // The local server's list (a tool added there comes here too), minus undo and measure_relief.
+  expect(names).toEqual(LOCAL_TOOLS.map((t) => t.name).filter((n) => n !== 'undo' && n !== 'measure_relief'));
+  expect(names).toContain('render_preview');
   const photoBase64 = Buffer.from(door).toString('base64');
   let document: unknown;
   const call = async (name: string, args: object = {}) => {
@@ -120,16 +129,17 @@ test('MCP: every tool, stateless, the document going back and forth', async () =
   expect(ex.images).toHaveLength(1);
   expect((await call('set_relief', { mode: 'estimated' })).text).toMatch(/builds its maps from the photo on every call/);
   expect((await call('render_preview', { width: 160 })).text).toMatch(/Texture's maps were built first/);
-  const side = Buffer.from(readFileSync(FIX + 'door-sun-lined.jpg')).toString('base64');
-  expect((await call('measure_relief', { sidelit: [{ photoBase64: side }] })).text).toMatch(/Measured the texture/);
-  expect((document as { relief: { mode: string } }).relief.mode).toBe('measured');
-  // Without the side-lit photo: kept on a change, refused on a render.
+  // A document from the app with a measured Texture: kept on a change, refused on a render.
+  document = { ...(document as object), relief: { ...(document as { relief: object }).relief, mode: 'measured' } };
   expect((await call('set_settings', { values: { 'finish.vignette': 0.1 } })).text).toMatch(/kept as given/);
   expect((document as { relief: { mode: string } }).relief.mode).toBe('measured');
   const r = await rpc('tools/call', { name: 'render_preview', arguments: { photoBase64, document, width: 100 } });
   expect(r.isError).toBe(true);
-  expect(r.content[0]!.text).toMatch(/give its side-lit photos/);
-  expect((await call('render_preview', { width: 100, sidelit: [{ photoBase64: side }] })).text).toMatch(/Preview 100 x/);
+  expect(r.content[0]!.text).toMatch(/cannot render: measuring takes about 150 MB/);
+  expect((await call('set_relief', { mode: 'off' })).text).toMatch(/relief\.mode "measured" -> "off"/);
+  expect((document as { relief: { mode: string } }).relief.mode).toBe('off');
+  expect((await call('render_preview', { width: 100 })).text).toMatch(/Preview 100 x/);
+  document = { ...(document as object), relief: { ...(document as { relief: object }).relief, mode: 'measured' } };
   expect((await call('reset')).text).toMatch(/Back to the photo as taken/);
   expect((document as { relief: { mode: string } }).relief.mode).toBe('off');
   const none = await rpc('tools/call', { name: 'undo', arguments: {} });

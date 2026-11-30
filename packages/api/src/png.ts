@@ -189,8 +189,21 @@ export async function encodePng(img: Pixels, icc?: Uint8Array | null): Promise<U
   }
   const ihdr = new Uint8Array(13), v = new DataView(ihdr.buffer);
   v.setUint32(0, w); v.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 2;
-  const parts = [new Uint8Array(SIG), chunk('IHDR', ihdr)];
-  if (icc) parts.push(chunk('iCCP', concat([new TextEncoder().encode('Display P3'), new Uint8Array([0, 0]), await deflate(icc)])));
-  parts.push(chunk('IDAT', await deflate(rows())), chunk('IEND', new Uint8Array(0)));
-  return concat(parts);
+  const head = [new Uint8Array(SIG), chunk('IHDR', ihdr)];
+  if (icc) head.push(chunk('iCCP', concat([new TextEncoder().encode('Display P3'), new Uint8Array([0, 0]), await deflate(icc)])));
+  // The image data written straight into the file, its parts never joined first (memory, D-083).
+  const z: Uint8Array[] = [];
+  await pipe(new CompressionStream('deflate'), rows(), (c) => z.push(c));
+  const n = z.reduce((t, c) => t + c.length, 0), end = chunk('IEND', new Uint8Array(0));
+  const out = new Uint8Array(head.reduce((t, c) => t + c.length, 0) + 12 + n + end.length), v2 = new DataView(out.buffer);
+  let at = 0;
+  for (const c of head) { out.set(c, at); at += c.length; }
+  v2.setUint32(at, n); out.set([73, 68, 65, 84], at + 4);
+  let crc = crc32(out.subarray(at + 4, at + 8));
+  at += 8;
+  for (const c of z) { out.set(c, at); at += c.length; crc = crc32(c, crc); }
+  z.length = 0;
+  v2.setUint32(at, (crc ^ 0xffffffff) >>> 0); at += 4;
+  out.set(end, at);
+  return out;
 }
