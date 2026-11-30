@@ -32,7 +32,7 @@ test('suggest ranks looks for every goal, changes nothing, and never offers Orig
   }
   expect(c.getDoc()).toEqual(before);
   expect(() => c.suggest({ goal: 'nope' as never })).toThrow(/goal/);
-});
+}, 60_000); // six goals: about 3 s here, 6.9 s on CI's runner (11-30)
 
 test('the same photo gives the same suggestions', () => {
   const a = createCommands(), b = createCommands();
