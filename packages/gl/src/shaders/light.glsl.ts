@@ -29,6 +29,7 @@ uniform float u_aspect;  // a = H / W of the picture
 uniform float u_scale;   // target pixels per picture width
 uniform vec2 u_centre;   // the picture point (picture widths) at the target's centre
 uniform bool u_unit;     // E is exactly (1, 1, 1) everywhere: show the photo as it is
+uniform float u_split;   // v3 Compare: left of this x (target pixels) the photo as it is; -1 off
 uniform vec3 u_base;     // ambient and suns, white-adapted
 uniform float u_kappa;   // protect whites (5.7)
 uniform float u_protect; // tone.highlightProtect
@@ -239,7 +240,7 @@ void main() {
     return;
   }
   vec4 px = texture(u_photo, uv);
-  if (u_unit) { outColour = px; return; }
+  if (u_unit || gl_FragCoord.x < u_split) { outColour = px; return; }
   vec3 S, c = decode(px.rgb);
   vec3 E = lightingAt(P, c, S) * u_kappa;
   S *= u_kappa;

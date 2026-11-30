@@ -1,7 +1,7 @@
 // pool.ts — a few render workers. The photo goes to each once per photo: as shared memory when
 // the page is cross-origin isolated (all workers read one copy), else as one copy to one worker.
 
-import type { Blurred, Channels, Corners, Doc, GlowMaps, Height, HorizonInput, Image, MeasuredHeight } from 'core';
+import type { Blurred, Channels, Corners, Doc, GlowMaps, Goal, Height, HorizonInput, Image, MeasuredHeight } from 'core';
 import { BLURS, cropSize, K, outputSize, reliefSize, thumbnail, wallSize } from 'core'; // wallSize: tool:wall
 import type { Reply, Request } from './protocol.ts';
 
@@ -198,6 +198,13 @@ export function lookThumbs(doc: Doc, width: number, flip: boolean, onThumb: (loo
 export function docThumbs(docs: { key: string; doc: Doc }[], width: number, onThumb: (key: string, img: Image) => void): Promise<unknown> {
   const id = nextId++;
   return ask(start()[0]!, { type: 'doc-thumbs', id, docs, width }, (r) => onThumb(r.look, { data: r.data, width: r.width, height: r.height }));
+}
+
+/** Smart (v3, D-081): the looks ranked for this photo and a goal, in a worker (core suggest). */
+export async function suggestLooks(doc: Doc, goal: Goal, hasMeasured: boolean): Promise<Extract<Reply, { type: 'suggestions' }>> {
+  const r = await ask(start()[0]!, { type: 'suggest', id: nextId++, doc, goal, hasMeasured });
+  if (r.type !== 'suggestions') throw new Error('Smart: unexpected reply');
+  return r;
 }
 
 // ---------------------------------------------------------------- the guard's own worker

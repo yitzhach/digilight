@@ -16,6 +16,8 @@ import { SettingsWindow } from './panel/Settings.tsx';
 import { Panel } from './panel/Panel.tsx';
 import { before, busy, cmd, notice, photo, progress, restore, run, say, selected } from './state.ts';
 import { versionLabel } from './version.ts';
+import { ModeSwitch, CompareButton } from './v3/Bar.tsx';
+import { mode, v3 } from './v3/mode.ts';
 import './style.css';
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && (t as HTMLInputElement).type !== 'range' && (t as HTMLInputElement).type !== 'checkbox');
@@ -51,19 +53,21 @@ function App() {
   }, []);
   const has = photo.value !== null, n = notice.value, pr = progress.value;
   return (
-    <div class="app">
+    <div class={`app${v3 ? ` v3 mode-${mode.value}` : ''}`}>
       <header class="bar">
-        <strong class="brand">DigiLight</strong>
+        <strong class="brand">DigiLight{v3 && <sup>3</sup>}</strong>
+        {v3 && <ModeSwitch />}
         <button onClick={() => input.current!.click()} title="Open a photo or a project (or drop or paste one)">Open</button>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,.digilight" hidden
           onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void openAny(f); (e.target as HTMLInputElement).value = ''; }} />
         <button disabled={!has} onClick={() => run(() => cmd.undo())} title="Undo (Z)">Undo</button>
-        <button disabled={!has} onClick={() => run(() => cmd.redo())} title="Redo (Shift+Z)">Redo</button>
+        <button disabled={!has} data-bar="redo" onClick={() => run(() => cmd.redo())} title="Redo (Shift+Z)">Redo</button>
         <button disabled={!has} class={before.value ? 'current' : ''} title="Press and hold to see the photo as it was (B)"
           onPointerDown={() => (before.value = true)} onPointerUp={() => (before.value = false)} onPointerLeave={() => (before.value = false)}
           onPointerCancel={() => (before.value = false)} onContextMenu={(e) => e.preventDefault()}>Before</button>
+        {v3 && <CompareButton />}
         <span class="grow">{pr === null && busy.value}</span>
-        <button disabled={!has || busy.value !== null} onClick={() => void exportNow()} title="Save the picture with the Export choices">Export</button>
+        <button disabled={!has || busy.value !== null} data-bar="export" onClick={() => void exportNow()} title="Save the picture with the Export choices">Export</button>
       </header>
       {pr !== null && (
         <div class="progress" role="progressbar" aria-label={busy.value ?? 'Working'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * pr)}>

@@ -3,7 +3,7 @@
 // maps (shared memory when the page is cross-origin isolated, a copy otherwise).
 
 import {
-  aoFromTable, channelRows, cropSize, warpCrop, estimateHeight, gauss, guardKappa, measuredHHat, normalise, slopes, rawRows, resampleRegion, horizonInput, horizonLayer, horizonTmax, K, LOOKS, defaultDoc, render, renderWithWall, withLook,
+  aoFromTable, channelRows, cropSize, warpCrop, estimateHeight, gauss, guardKappa, measuredHHat, normalise, slopes, rawRows, resampleRegion, horizonInput, horizonLayer, horizonTmax, K, LOOKS, defaultDoc, render, renderWithWall, suggest, withLook,
   type Doc, type Height, type HorizonInput, type Image, type ReliefMaps,
 } from 'core';
 import type { Reply, Request } from './protocol.ts';
@@ -77,6 +77,11 @@ self.onmessage = (e: MessageEvent<Request>) => {
       }
       case 'thumbs': thumbs(m.id, m.doc, m.width, m.flip); break;
       case 'doc-thumbs': docThumbs(m.id, m.docs, m.width); break;
+      case 'suggest': {
+        const r = suggest(photo, m.doc, { goal: m.goal, hasMeasured: m.hasMeasured });
+        post({ type: 'suggestions', id: m.id, ...r }, r.suggestions.map((x) => x.image.data.buffer));
+        break;
+      }
       case 'relief-thumb': {
         const img = resampleRegion(photo, m.width, m.height, 0, m.y0, m.width, m.y1 - m.y0);
         m.out.set(img.data, m.y0 * m.width * 4);

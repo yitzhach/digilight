@@ -9,6 +9,9 @@ import { Finish } from './Finish.tsx';
 import { Lights } from './Lights.tsx';
 import { Looks } from './Looks.tsx';
 import { Texture } from './Texture.tsx';
+import { Easy } from '../v3/Easy.tsx';
+import { mode, v3 } from '../v3/mode.ts';
+import { SmartPanel } from '../v3/SmartPanel.tsx';
 
 const TABS = [['looks', 'Looks', Looks], ['lights', 'Lights', Lights], ['texture', 'Texture', Texture], ['finish', 'Finish', Finish], ['export', 'Export', ExportPanel]] as const;
 const tab = signal<(typeof TABS)[number][0]>('looks');
@@ -16,8 +19,11 @@ const tab = signal<(typeof TABS)[number][0]>('looks');
 export function Panel() {
   const el = useRef<HTMLElement>(null), t = tab.value;
   // A new tab starts at its top (on a phone the sheet is one scroller for every tab).
-  useEffect(() => { if (el.current) el.current.scrollTop = 0; }, [t]);
+  useEffect(() => { if (el.current) el.current.scrollTop = 0; }, [t, mode.value]);
   if (!photo.value) return <aside class="panel" />;
+  const m = mode.value;
+  // v3 (D-081): Easy and Smart are one short scroll each; Pro is the full panel below.
+  if (v3 && m !== 'pro') return <aside class="panel v3" ref={el}>{m === 'easy' ? <Easy /> : <SmartPanel />}</aside>;
   return (
     <aside class="panel" ref={el}>
       <nav class="tabs">

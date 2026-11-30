@@ -125,6 +125,9 @@ function lightAxis(look: string): number | null {
   return (((datan2(dy, dx) / DEG) % 180) + 180) % 180;
 }
 
+/** A look's name with left and right swapped, for a flipped look. */
+const mirrored = (label: string) => label.replace(/\b(left|right)\b/, (w) => (w === 'left' ? 'right' : 'left'));
+
 /** The brightness (finish.exposure, stops) that brings a render's median to the target. */
 const TARGET = (a: Analysis, goal: Goal) => {
   const p = a.p50, base = p + 0.6 * (clamp(p, 95, 165) - p); // a dark or bright photo moves part way to a good middle
@@ -169,7 +172,7 @@ export function suggest(photo: Image, doc: Doc, opts: SmartOptions = {}): { anal
       const prev = best.get(look.id);
       if (!prev || score < prev.score) {
         const texture = goal === 'texture' ? (opts.hasMeasured ? 'measured' : 'estimated') : 'keep';
-        best.set(look.id, { look: look.id, label: look.label, strength, flip, exposure, texture, score: Math.round(score * 1000) / 1000, why: '', image: img });
+        best.set(look.id, { look: look.id, label: flip ? mirrored(look.label) : look.label, strength, flip, exposure, texture, score: Math.round(score * 1000) / 1000, why: '', image: img });
       }
     }
   }
