@@ -1,4 +1,4 @@
-// smart.ts (app) — Smart mode (D-081): runs core's suggest in a worker for the goal, applies the
+// smart.ts (app) — Smart mode (D-082): runs core's suggest in a worker for the goal, applies the
 // best as one undo step and keeps the alternatives (with their small pictures) for the panel.
 // In Smart mode a newly opened photo is lit at once.
 

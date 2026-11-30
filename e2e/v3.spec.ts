@@ -1,4 +1,4 @@
-// v3 (D-081): ?v3 shows Easy, Smart and Pro; Smart lights a new photo by itself and says why;
+// v3 (D-082): ?v3 shows Easy, Smart and Pro; Smart lights a new photo by itself and says why;
 // the other choices apply in one tap and Undo takes them back; Compare splits the picture; the
 // API's autoLight is the same; without ?v3 the app is as it was.
 

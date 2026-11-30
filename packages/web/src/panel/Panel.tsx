@@ -22,7 +22,7 @@ export function Panel() {
   useEffect(() => { if (el.current) el.current.scrollTop = 0; }, [t, mode.value]);
   if (!photo.value) return <aside class="panel" />;
   const m = mode.value;
-  // v3 (D-081): Easy and Smart are one short scroll each; Pro is the full panel below.
+  // v3 (D-082): Easy and Smart are one short scroll each; Pro is the full panel below.
   if (v3 && m !== 'pro') return <aside class="panel v3" ref={el}>{m === 'easy' ? <Easy /> : <SmartPanel />}</aside>;
   return (
     <aside class="panel" ref={el}>

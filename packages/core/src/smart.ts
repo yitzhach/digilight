@@ -1,4 +1,4 @@
-// smart.ts — Smart mode (v3, D-081): reads the photo, tries every look both ways at a few
+// smart.ts — Smart mode (v3, D-082): reads the photo, tries every look both ways at a few
 // strengths on a small copy, and ranks them for a goal by what can be measured: no new blown or
 // crushed pixels, a sensible brightness, even light across the piece (or a pool of light, for
 // drama), light raking across the strokes (for texture). Each suggestion is a look, its strength

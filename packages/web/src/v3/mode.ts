@@ -1,4 +1,4 @@
-// mode.ts — v3's three ways to work (D-081): Easy (looks, brightness, save), Smart (the app
+// mode.ts — v3's three ways to work (D-082): Easy (looks, brightness, save), Smart (the app
 // picks the light for a goal and says why; AI agents run the same), Pro (every control, expert
 // on). v3 shows with ?v3 in the address (kept on this device until ?v2); without it the app is
 // as it was, so the live site does not change until Isaac says so.

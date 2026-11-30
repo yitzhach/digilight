@@ -154,7 +154,7 @@ export function createCommands() {
     applySettings: (input: unknown, opts?: { keepTexture?: boolean }): Doc =>
       clone(commit(withSettings(current(), input, heightFor(current()) !== null, opts?.keepTexture === true))),
     looks: () => LOOKS.map((l) => ({ id: l.id, label: l.label })),
-    /** Smart (v3, D-081): the looks ranked for this photo and a goal, each with its strength,
+    /** Smart (v3, D-082): the looks ranked for this photo and a goal, each with its strength,
      *  flip, Brightness and a sentence on why. Changes nothing. */
     suggest: (opts?: SmartOptions) => {
       const d = current();

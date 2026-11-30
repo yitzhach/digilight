@@ -1,4 +1,4 @@
-// SmartPanel.tsx — v3 Smart mode (D-081): pick a goal; the app reads the photo, lights it and
+// SmartPanel.tsx — v3 Smart mode (D-082): pick a goal; the app reads the photo, lights it and
 // says why in a sentence; three more choices below, each one tap. Then Brightness and Save.
 
 import { GOAL_LABELS, GOALS } from 'core';

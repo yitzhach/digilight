@@ -15,7 +15,7 @@ import { kappaFor, renderRows, setGuardPhoto, setPoolPhoto, suggestLooks } from 
 
 export interface BatchResult { zip: File; done: string[]; failed: { name: string; error: string }[] }
 
-/** `smart`: each photo lit by Smart for that goal (v3, D-081; Texture stays off) instead of alike. */
+/** `smart`: each photo lit by Smart for that goal (v3, D-082; Texture stays off) instead of alike. */
 export async function applyToMore(files: Blob[], opts: { format?: 'jpeg' | 'png'; smart?: Goal } = {}, onProgress: (f: number, name: string) => void = () => {}): Promise<BatchResult> {
   const cur = photo.value;
   if (!cur) throw new Error('Open a photo and light it first: its settings go onto the others.');

@@ -51,7 +51,7 @@ export function installApi(): void {
     getSettings: (opts?: { relief?: boolean }) => cmd.getSettings(opts),
     applySettings: wrap(cmd.applySettings),
     looks: () => cmd.looks(),
-    /** Smart (v3, D-081): autoLight({goal, pick}) ranks the looks for this photo and a goal
+    /** Smart (v3, D-082): autoLight({goal, pick}) ranks the looks for this photo and a goal
      *  (natural, gallery, dramatic, texture, warm, cool), applies the best (or pick, 0-based; -1
      *  none) as one undo step, and returns the suggestions with a sentence on why each. */
     autoLight: (opts: { goal?: Goal; pick?: number } = {}) => autoLight(opts.goal, opts.pick ?? 0),

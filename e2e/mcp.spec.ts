@@ -60,7 +60,7 @@ test('MCP: a full session over stdio; a fast preview; the export equals the app\
   expect(init.result.instructions).toMatch(/open_image[\s\S]*render_preview[\s\S]*export_image/);
   c.notify('notifications/initialized');
   const tools = (await c.request('tools/list')).result.tools as { name: string; inputSchema: { type: string } }[];
-  expect(tools).toHaveLength(17); // the brief's sixteen and auto_light (v3, D-081)
+  expect(tools).toHaveLength(17); // the brief's sixteen and auto_light (v3, D-082)
   for (const t of tools) expect(t.inputSchema.type).toBe('object');
   expect((await c.request('nonsense')).error.code).toBe(-32601);
 

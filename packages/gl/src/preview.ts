@@ -23,7 +23,7 @@ export interface Preview {
   setView(view: Partial<View>): void;
   /** Draw at a reduced scale q (0 < q <= 1) while the pointer is down (§9). */
   setScale(q: number): void;
-  /** v3 Compare (D-081): left of this share of the width, the photo as taken; null for none. */
+  /** v3 Compare (D-082): left of this share of the width, the photo as taken; null for none. */
   setSplit(x: number | null): void;
   draw(): void;
   /** Draws, then returns the canvas pixels top row first. */

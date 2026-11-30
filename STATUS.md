@@ -12,7 +12,7 @@ The foot of the page says which update it is; quote that line when something loo
   colour filter, patterns, even out, the wall. 162 unit, 51 e2e tests; 196.7 of 250 KB.
 
 ## Waiting on Isaac
-- **v3 (11-30, D-081, `docs/v3.md`):** the app with `?v3`: Smart, Easy, Pro, Compare. Keep, tune, default?
+- **v3 (11-30, D-082, `docs/v3.md`):** the app with `?v3`: Smart, Easy, Pro, Compare. Keep, tune, default?
 - **Light tools (11-17):** Expert controls on. Texture measured, a raking lamp, Shadows high:
   Bounce light, Room light from one side. Finish, with Spotlight: Glow, Glow spread, Glow
   warmth. Colour filter; Pattern and Edit pattern; Even out (Lights). Grain at full (the wall:

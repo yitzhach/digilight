@@ -200,7 +200,7 @@ export function docThumbs(docs: { key: string; doc: Doc }[], width: number, onTh
   return ask(start()[0]!, { type: 'doc-thumbs', id, docs, width }, (r) => onThumb(r.look, { data: r.data, width: r.width, height: r.height }));
 }
 
-/** Smart (v3, D-081): the looks ranked for this photo and a goal, in a worker (core suggest). */
+/** Smart (v3, D-082): the looks ranked for this photo and a goal, in a worker (core suggest). */
 export async function suggestLooks(doc: Doc, goal: Goal, hasMeasured: boolean): Promise<Extract<Reply, { type: 'suggestions' }>> {
   const r = await ask(start()[0]!, { type: 'suggest', id: nextId++, doc, goal, hasMeasured });
   if (r.type !== 'suggestions') throw new Error('Smart: unexpected reply');

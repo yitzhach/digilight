@@ -1,4 +1,4 @@
-// Bar.tsx — v3's parts of the top bar (D-081): the mode switch (Easy, Smart, Pro) and Compare,
+// Bar.tsx — v3's parts of the top bar (D-082): the mode switch (Easy, Smart, Pro) and Compare,
 // which splits the picture: the photo as taken on the left, the lit picture on the right, with a
 // line to drag (for showing someone the difference).
 

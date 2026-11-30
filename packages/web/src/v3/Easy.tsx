@@ -1,4 +1,4 @@
-// Easy.tsx — v3 Easy mode (D-081): the looks, how strong, which side, Brightness, Texture on or
+// Easy.tsx — v3 Easy mode (D-082): the looks, how strong, which side, Brightness, Texture on or
 // off, and one Save button. Everything else is in Pro.
 
 import { cmd, run, shown } from '../state.ts';

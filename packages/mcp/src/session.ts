@@ -117,7 +117,7 @@ export class Session {
     this.cmd.applyLook(id, { ...(strength === undefined ? {} : { strength }), ...(flip === undefined ? {} : { flip }) });
     return this.changed(before, `Look ${id}${strength === undefined ? '' : ` at ${Math.round(strength * 100)}%`}${flip ? ', flipped' : ''}.\n`);
   }
-  /** Smart (v3, D-081): the looks ranked for this photo and a goal; applies `pick` (1 = the best;
+  /** Smart (v3, D-082): the looks ranked for this photo and a goal; applies `pick` (1 = the best;
    *  0 applies nothing). */
   autoLight(goal?: Goal, pick = 1): Result {
     this.needPhoto();
