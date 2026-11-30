@@ -25,7 +25,8 @@ button.current, button.primary { background: var(--accent); color: #1b1b1d; bord
 
 main { flex: 1; display: flex; min-height: 0; }
 .version { flex: none; padding: 2px 10px; border-top: 1px solid var(--line); background: var(--panel); color: var(--dim); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
-.stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #111113; touch-action: none; }
+.view { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #111113; touch-action: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage .handles { position: absolute; inset: 0; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--dim); padding: 24px; }
@@ -149,3 +150,56 @@ main { flex: 1; display: flex; min-height: 0; }
 .crop-bar button { flex: none; }
 .crop-bar .primary { width: auto; margin: 0; padding: 5px 16px; }
 .crop-bar span.error { color: var(--error); }
+/* Versions (Phase 6b item 2): the strip under the picture */
+.versions { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); touch-action: pan-x; }
+.versions .keep { flex: none; white-space: nowrap; }
+.versions .hint { margin: 0; min-width: 160px; }
+.version-item { flex: none; display: flex; align-items: center; gap: 2px; }
+.version-thumb { display: block; position: relative; padding: 2px; -webkit-touch-callout: none; }
+.version-thumb canvas { display: block; height: 52px; width: auto; max-width: 110px; border-radius: 3px; background: #111; }
+.version-thumb canvas.loading { opacity: 0.3; }
+.version-thumb span { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.6); font-size: 11px; font-weight: 600; }
+.version-item.current .version-thumb { outline: 2px solid var(--accent); }
+.version-remove { padding: 2px 7px; }
+@media (pointer: coarse) { .versions .keep, .version-remove { min-height: 40px; } }
+/* Little room (a phone): a lower strip. Upright, its height comes out of the sheet, not the
+   picture: the picture keeps its 55% (D-055, D-078). */
+@media (max-width: 700px), (max-height: 600px) {
+  .versions { height: 56px; padding: 4px 8px; }
+  .version-thumb canvas { height: 40px; max-width: 80px; }
+  .versions .hint { line-height: 1.3; }
+}
+@media (max-width: 700px) {
+  .view { flex: none; height: calc(55% + 56px); }
+  .panel { flex: 1; height: auto; min-height: 0; }
+}
+
+/* v3 (D-081): the mode switch, Compare's split, Easy and Smart panels. */
+.brand sup { color: var(--accent); font-size: 10px; margin-left: 1px; }
+.modes { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.modes button { border: 0; border-radius: 0; padding: 5px 12px; background: #2c2c30; }
+.modes button + button { border-left: 1px solid var(--line); }
+.modes button.current { background: var(--accent); color: #1b1b1d; font-weight: 600; }
+.split { position: absolute; top: 0; bottom: 0; width: 28px; margin-left: -14px; cursor: ew-resize; touch-action: none; z-index: 3; }
+.split i { position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: var(--accent); box-shadow: 0 0 4px #000a; }
+.split-tag { position: absolute; top: 10px; padding: 2px 8px; border-radius: 10px; background: #000a; color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.split-tag.left { right: 20px; } .split-tag.right { left: 20px; }
+.v3-panel .goals { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.v3-panel .goals .chip { padding: 6px 10px; }
+.primary.big { padding: 12px; font-size: 15px; border-radius: 8px; }
+.v3-panel .why { min-height: 3em; margin: 10px 0 4px; line-height: 1.4; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+@media (max-width: 700px) {
+  .modes { order: -1; flex: 1 1 100%; }
+  .modes button { flex: 1; padding: 8px 0; }
+  .panel.v3 { padding-top: 6px; }
+  .panel.v3 h2 { margin-top: 10px; }
+}
+@media (max-width: 700px) {
+  /* Easy and Smart on a phone: the picture gets the room; Save is in the panel, versions in Pro. */
+  .app.v3.mode-easy .bar [data-bar], .app.v3.mode-smart .bar [data-bar] { display: none; }
+  .app.v3.mode-easy .versions, .app.v3.mode-smart .versions { display: none; }
+  .v3-panel .goals { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding-bottom: 4px; }
+  .v3-panel .goals .chip { flex: none; }
+  .app.v3 .panel { height: 48%; }
+}

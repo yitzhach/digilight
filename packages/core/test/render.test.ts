@@ -93,11 +93,11 @@ test('full-size render of door-flat-crop with the gallery look takes under 1 s; 
   console.log(`gallery, ${photo.width} x ${photo.height}: ${ms.toFixed(0)} ms`);
   expect(out.data.length).toBe(photo.data.length);
   expect(ms).toBeLessThan(1000);
-  // Each timed twice, the faster kept, against lights only on the same machine (about 2 times
-  // here): a fixed limit failed on a slow runner.
+  // Each timed three times, the fastest kept, against lights only on the same machine (about 2
+  // times here): a fixed limit failed on a slow runner, and twice was not enough on a busy one.
   const f = parseDoc({ ...d, finish: FINISHES.warm });
-  const best = (doc: typeof d) => Math.min(...[0, 1].map(() => { const t0 = performance.now(); render(photo, doc); return performance.now() - t0; }));
+  const best = (doc: typeof d) => Math.min(...[0, 1, 2].map(() => { const t0 = performance.now(); render(photo, doc); return performance.now() - t0; }));
   const light = best(d), ms2 = best(f);
   console.log(`  with a finish: ${ms2.toFixed(0)} ms (${(ms2 / light).toFixed(2)} times lights only)`);
   expect(ms2).toBeLessThan(3 * light);
-}, 30_000); // five full-size renders: over vitest's 5 s on a slow runner
+}, 30_000); // seven full-size renders: over vitest's 5 s on a slow runner

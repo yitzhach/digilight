@@ -27,7 +27,7 @@ effect(() => {
   });
 });
 
-function Thumb({ img }: { img?: Image }) {
+export function Thumb({ img }: { img?: Image }) {
   const c = useRef<HTMLCanvasElement>(null);
   const space = photo.value?.space ?? 'srgb';
   useEffect(() => {
@@ -38,7 +38,7 @@ function Thumb({ img }: { img?: Image }) {
   return <canvas ref={c} class={img ? '' : 'loading'} />;
 }
 
-export function Looks() {
+export function Looks({ flipLabel = 'Flip' }: { flipLabel?: string } = {}) {
   // From the document (lookOf): none when the lights were changed by hand.
   const l = look.value, hand = l === null;
   const apply = (id: string, strength = l?.strength ?? 1, flip = l?.flip ?? false) => {
@@ -64,7 +64,7 @@ export function Looks() {
       </div>
       <label class={`control switch${hand ? ' disabled' : ''}`} title="Mirror the lights left to right">
         <input type="checkbox" checked={l?.flip ?? false} disabled={hand} onChange={() => l && apply(l.id, l.strength, !l.flip)} />
-        <span>Flip</span>
+        <span>{flipLabel}</span>
       </label>
     </section>
   );

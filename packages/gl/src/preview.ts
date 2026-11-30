@@ -23,6 +23,8 @@ export interface Preview {
   setView(view: Partial<View>): void;
   /** Draw at a reduced scale q (0 < q <= 1) while the pointer is down (§9). */
   setScale(q: number): void;
+  /** v3 Compare (D-082): left of this share of the width, the photo as taken; null for none. */
+  setSplit(x: number | null): void;
   draw(): void;
   /** Draws, then returns the canvas pixels top row first. */
   readPixels(): Image;
@@ -70,9 +72,10 @@ export function createPreview(canvas: HTMLCanvasElement | OffscreenCanvas): Prev
     glow: loc('u_glow'), glowNear: loc('u_glowNear'), glowFar: loc('u_glowFar'), glowTint: loc('u_glowTint'), glowMix: loc('u_glowMix'), // tool:glow
     wall: loc('u_wall'), wallA: loc('u_wallA'), wallPaint: loc('u_wallPaint'), wallRoom: loc('u_wallRoom'), wallSoft: loc('u_wallSoft'), // tool:wall
     finish: loc('u_finish'), warm: loc('u_warm'), contrast: loc('u_contrast'), saturation: loc('u_saturation'),
+    split: loc('u_split'),
     vignette: loc('u_vignette'), grain: loc('u_grain'), vig: loc('u_vig'), hasCurve: loc('u_hasCurve'), curve: loc('u_curve'),
   };
-  let relief: ReliefTextures | null = null, building = 0;
+  let relief: ReliefTextures | null = null, building = 0, split: number | null = null;
   const dropRelief = () => {
     if (relief) for (const t of [relief.slopes, relief.table, relief.ao]) gl.deleteTexture(t);
     relief = null;
@@ -119,6 +122,7 @@ export function createPreview(canvas: HTMLCanvasElement | OffscreenCanvas): Prev
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(U.photo, 0);
       gl.uniform2f(U.target, tw, th);
+      gl.uniform1f(U.split, split === null ? -1 : split * tw);
       gl.uniform1f(U.aspect, aspect);
       gl.uniform1f(U.scale, view.zoom * Math.min(tw, th / aspect));
       gl.uniform2f(U.centre, view.pan[0], view.pan[1] * aspect);
@@ -197,6 +201,7 @@ export function createPreview(canvas: HTMLCanvasElement | OffscreenCanvas): Prev
       relight();
     },
     setView(v) { view = { ...view, ...v }; },
+    setSplit(x) { split = x; },
     setScale(s) {
       if (!(s > 0 && s <= 1)) throw new Error('scale must be over 0 and at most 1');
       q = s;

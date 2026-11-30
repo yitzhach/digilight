@@ -10,6 +10,9 @@ import { lastMeasure, measureFromSources } from './truerelief.ts';
 import { isProject } from './io/project.ts';
 import { openProject, projectFile } from './projects.ts';
 import { applyToMore } from './batch.ts';
+import { autoLight } from './v3/smart.ts';
+import { mode, type Mode } from './v3/mode.ts';
+import type { Goal } from 'core';
 
 type Fn = (...a: never[]) => unknown;
 const wrap = <F extends Fn>(f: F) => ((...a: Parameters<F>) => {
@@ -48,6 +51,12 @@ export function installApi(): void {
     getSettings: (opts?: { relief?: boolean }) => cmd.getSettings(opts),
     applySettings: wrap(cmd.applySettings),
     looks: () => cmd.looks(),
+    /** Smart (v3, D-082): autoLight({goal, pick}) ranks the looks for this photo and a goal
+     *  (natural, gallery, dramatic, texture, warm, cool), applies the best (or pick, 0-based; -1
+     *  none) as one undo step, and returns the suggestions with a sentence on why each. */
+    autoLight: (opts: { goal?: Goal; pick?: number } = {}) => autoLight(opts.goal, opts.pick ?? 0),
+    /** v3's mode: mode() reads it, mode('easy' | 'smart' | 'pro') sets it. */
+    mode: (m?: Mode) => { if (m) mode.value = m; return mode.value; },
     applyLook: wrap(cmd.applyLook),
     addLight: wrap(cmd.addLight),
     updateLight: wrap(cmd.updateLight),

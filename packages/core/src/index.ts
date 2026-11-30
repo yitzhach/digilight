@@ -6,12 +6,14 @@ export { guardKappa } from './guard.ts';
 export { direction, prepareLighting, type Lighting } from './light.ts';
 export { resampleRegion, thumbnail } from './resample.ts';
 export { LOOKS, lookOf, withLook, type Look, type LookMatch, type LookOptions } from './looks.ts';
+export { analyse, explain, GOAL_LABELS, GOALS, suggest, withSuggestion, type Analysis, type Goal, type SmartOptions, type Suggestion } from './smart.ts';
 export { metrics, pictureStats, type Metrics, type PictureStats } from './metrics.ts';
 export * from './relief/index.ts';
 export { isNeutral, outputSize, reliefFor, render, type Image, type Region, type RenderOptions } from './render.ts';
 export { cropProblem, cropSize, isWholeFrame, MIN_CROP, warpCrop, type Corners, type Crop } from './warp.ts';
 export { DOC_LATEST, migrate } from './migrate.ts';
 export { readSettings, settingsOf, SETTINGS_APP, withSettings, type Settings } from './settings.ts';
+export { iccKind, iccWide } from './icc.ts';
 export { describe, neutralDoc, parseDoc, docSchema, type Setting } from './schema.ts';
 export { defaultDoc, defaultLight, type Doc, type Light, type PhotoInfo } from './fields.ts';
 // Light tools (§5.12): trials, each removable in one commit.
