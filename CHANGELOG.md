@@ -86,3 +86,13 @@
 
 ## Phase 6b, item 1: crop and straighten
 - Crop and straighten: four corners on the photo, a bicubic perspective warp in `core` (`warp.ts`), `photo.crop` in the document, `crop` command; the Crop screen with a loupe; projects and autosave keep it; a committed cropped project (D-077).
+
+## Phase 6b, item 2: versions
+- Versions: Keep this version, a strip of thumbnails under the picture; tap to go back (one undo step), hold to compare; kept with the autosave and in projects (`versions.json`); a committed project with versions (D-078).
+- A browser check of everything waiting on Isaac (D-079): double-click on a lamp switches it off and on (it did nothing in current Chrome), the Pattern list shows words, and on a phone the versions strip no longer shrinks the picture.
+
+## Phase 7: AI access, local
+- `packages/mcp`: an MCP server over stdio with the sixteen tools and instructions that teach the loop, and the `digilight` command line (render, looks, describe, verify), on the reference renderer with sharp; the export record gains the decoded photo's SHA-256; `e2e/mcp.spec.ts` is the gate (D-080).
+
+## Phase 8: AI access, hosted
+- `packages/api`, the Worker `studio-digilight-api` (not deployed yet: Isaac's steps, `docs/phase-8.md` section 10): `POST /v1/render` (a photo and a document to a PNG and its record) and a stateless remote MCP server with the local server's tools, behind one key; JPEG by libjpeg-turbo in WebAssembly (sharp's pixels exactly), PNG in TypeScript; photos up to 2048 px worked at their own size (1024 with Texture), larger ones from a copy decoded a few rows at a time; measured Texture stays on the computer (memory); `e2e/api.spec.ts` against `wrangler dev` and `test/memory.test.ts` are the gate (D-083, D-084)

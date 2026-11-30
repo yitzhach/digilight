@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import '../test/setup.ts';
+import { readPhoto } from '../src/photo.ts';
+import { prepareSideLit, reliefFlat, measureRelief } from '../../core/src/relief/index.ts';
+const gc = (globalThis as any).gc;
+const flat0 = await readPhoto(new Uint8Array(readFileSync('../../fixtures/door-flat.jpg')), 'f', 1024);
+const side = await readPhoto(new Uint8Array(readFileSync('../../fixtures/door-sun.jpg')), 's', 1024);
+gc(); let r0 = process.resourceUsage().maxRSS; let t=performance.now();
+const lap = (s: string) => { gc(); const r = process.resourceUsage().maxRSS; console.log(s, Math.round((r - r0)/1024), 'MB peak growth', Math.round(performance.now()-t), 'ms', 'live', Math.round((process.memoryUsage().arrayBuffers)/1048576)); r0 = r; t = performance.now(); };
+const flat = reliefFlat(flat0.photo.image); lap('flat ' + flat.width + 'x' + flat.height);
+const p = prepareSideLit(flat, side.photo.image, false); lap('prepare');
+const m = measureRelief({ even: flat.data, w: flat.width, h: flat.height, shots: [{ rgba: p.lined, light: { sun: { azimuthDeg: 135, elevationDeg: 20 } } }] }); lap('measure');
+void m;

@@ -6,3 +6,4 @@ dist/
 out/
 test-results/
 playwright-report/
+.dev.vars

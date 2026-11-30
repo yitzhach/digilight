@@ -1,0 +1,16 @@
+import { readFileSync } from 'node:fs';
+import '../test/setup.ts';
+import { readPhoto } from '../src/photo.ts';
+import { encodePng } from '../src/png.ts';
+import { renderPicture } from '../../mcp/src/render.ts';
+import { createCommands, guardKappa } from 'core';
+const gc = (globalThis as any).gc;
+const mode = process.argv[2] ?? 'off', limit = mode === 'off' ? 2048 : 1024;
+const bytes = new Uint8Array(readFileSync('/tmp/claude-0/-home-claude/8a727e61-b292-5eaa-b167-4676f10da4b3/scratchpad/big.jpg'));
+gc(); let r0 = process.resourceUsage().maxRSS; let t=performance.now(); const base=r0;
+const lap = (s: string) => { const r = process.resourceUsage().maxRSS; gc(); console.log(s.padEnd(10), 'peak +', Math.round((r - r0)/1024), 'MB', Math.round(performance.now()-t), 'ms; live', Math.round((process.memoryUsage().arrayBuffers)/1048576), 'MB'); r0 = Math.max(r0, r); t = performance.now(); };
+const w = await readPhoto(bytes, 'b', limit); lap('read');
+const c = createCommands(); c.open({ ...w.photo.image, sha256: w.photo.sha256 }); c.applyLook('raking-left'); if (mode !== 'off') c.setRelief({ mode: 'estimated' }); guardKappa(c.picture(), c.getDoc()); lap('open');
+const img = renderPicture(c.picture(), c.getDoc(), null); lap('render');
+const png = await encodePng(img); lap('png');
+console.log('total peak growth', Math.round((process.resourceUsage().maxRSS-base)/1024), 'MB', png.length);
