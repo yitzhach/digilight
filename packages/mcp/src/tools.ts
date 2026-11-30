@@ -2,14 +2,14 @@
 // to use DigiLight, so the words are plain and exact. Each tool maps to the session, which maps
 // to core's commands (§7). Arguments are checked here for kind; core checks every value.
 
-import { LOOKS } from 'core';
+import { GOALS, LOOKS, type Goal } from 'core';
 import type { Result, Session } from './session.ts';
 
 export const INSTRUCTIONS = `DigiLight relights a photo of a flat or low-relief artwork (a painting, a relief, a plaster panel) as if lit by lamps. It never repaints: every output pixel is the photo's own pixel times computed light, and with nothing changed the output is the photo.
 
 The loop:
 1. open_image: a photo (JPEG, PNG, WebP or TIFF) of the piece taken straight on in even light, or a .digilight project.
-2. list_looks, then apply_look for a starting point. A strength under 1 keeps more of the photo's own light.
+2. auto_light picks a starting point for you (a goal: natural, gallery, dramatic, texture, warm, cool), with a sentence on why and the alternatives; or list_looks, then apply_look. A strength under 1 keeps more of the photo's own light.
 3. render_preview (1,280 px wide unless asked) and read its numbers: the shares of blown (luma 250 and over) and crushed (5 and under) pixels against the photo's, luma percentiles, and warnings in words. Look at the picture too.
 4. Adjust: set_settings by path (describe_settings lists every path with its range and default), add_light, update_light, remove_light, set_relief for texture. Each change says what changed and warns of blown whites or crushed darks.
 5. compare shows two states side by side with their difference: 'photo' (as taken), 'current', or settings saved from get_settings.
@@ -74,6 +74,9 @@ export const TOOLS: Tool[] = [
   { name: 'apply_look', title: 'Apply a look', description: 'Sets the room light and the lights to a look; the finish is left as it is. One undo step.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', enum: LOOKS.map((l) => l.id) }, strength: { type: 'number', minimum: 0, maximum: 1, description: 'how far toward the look from the photo as taken (default 1)' }, flip: { type: 'boolean', description: 'mirror the lights left to right' } }, required: ['id'], additionalProperties: false },
     run: (s, a) => s.applyLook(text(a, 'id'), num(a, 'strength'), a.flip === undefined ? undefined : a.flip === true) },
+  { name: 'auto_light', title: 'Light it automatically', description: 'Smart mode: reads the photo (brightness, how it was lit, the strokes\' direction), tries every look both ways at a few strengths, and ranks them for a goal: natural (even, true to the piece), gallery (a lamp from above with a soft pool), dramatic (a pool of light, edges falling away), texture (light raking across the strokes, Texture on), warm, cool. Each suggestion is a look, strength, flip and a Brightness that keeps the photo\'s exposure, with a sentence on why. Applies the best (or pick: 2 to 4 for an alternative; 0 to only list them). One undo step.',
+    inputSchema: { type: 'object', properties: { goal: { type: 'string', enum: [...GOALS] }, pick: { type: 'integer', minimum: 0, maximum: 4 } }, additionalProperties: false },
+    run: (s, a) => s.autoLight(a.goal as Goal | undefined, num(a, 'pick')) },
   { name: 'describe_settings', title: 'Describe the settings', readOnly: true, description: 'Every setting: its path (for set_settings), current value, label, tier (simple or expert), range, step, default and a line on what it does. Narrow it with a path prefix such as "lights.0." or "finish.".',
     inputSchema: { type: 'object', properties: { prefix: { type: 'string' }, tier: { type: 'string', enum: ['simple', 'expert'] } }, additionalProperties: false },
     run: (s, a) => s.describe(a.prefix as string | undefined, a.tier as 'simple' | 'expert' | undefined) },

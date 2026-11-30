@@ -46,7 +46,7 @@ test('a PNG decodes to its own pixels; a picture keeps a Display P3 profile with
 });
 
 test('the tools are the brief\'s list; a change says what changed; a light added is one line', async () => {
-  expect(TOOLS.map((t) => t.name)).toEqual(['open_image', 'list_looks', 'apply_look', 'describe_settings', 'get_settings', 'set_settings', 'add_light',
+  expect(TOOLS.map((t) => t.name)).toEqual(['open_image', 'list_looks', 'apply_look', 'auto_light', 'describe_settings', 'get_settings', 'set_settings', 'add_light',
     'update_light', 'remove_light', 'set_relief', 'measure_relief', 'render_preview', 'compare', 'export_image', 'undo', 'reset']);
   for (const t of TOOLS) expect(t.description.length).toBeGreaterThan(20);
   const s = new Session();
@@ -71,6 +71,13 @@ test('the tools are the brief\'s list; a change says what changed; a light added
   const c = await s.compare('photo', 'current', 100);
   expect(c.pictures).toHaveLength(3);
   expect(s.undo().text).toContain('relief.mode: "estimated" -> "off"');
+  // Smart (v3): lists without changing, then applies the best, as one undo step.
+  const d1 = s.cmd.getDoc();
+  expect(s.autoLight('gallery', 0).text).toMatch(/Suggestions, best first:\n1\. /);
+  expect(s.cmd.getDoc()).toEqual(d1);
+  expect(s.autoLight('natural').text).toMatch(/Applied 1\.\nChanged:/);
+  s.undo();
+  expect(s.cmd.getDoc()).toEqual(d1);
 });
 
 test('digilight render writes a picture and record that verify accepts; a changed record is caught', async () => {

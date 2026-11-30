@@ -5,7 +5,7 @@
 
 import {
   createCommands, guardKappa, measuredRelief, metrics, neutralDoc, pictureStats, render, withSettings,
-  type Doc, type Image, type Light, type Metrics, type PictureStats, type Region, type SidePhoto,
+  type Doc, type Goal, type Image, type Light, type Metrics, type PictureStats, type Region, type SidePhoto,
 } from 'core';
 import { readFile } from 'node:fs/promises';
 import { decodePhoto, previewFile, type Decoded } from './image-io.ts';
@@ -116,6 +116,20 @@ export class Session {
     const before = this.doc;
     this.cmd.applyLook(id, { ...(strength === undefined ? {} : { strength }), ...(flip === undefined ? {} : { flip }) });
     return this.changed(before, `Look ${id}${strength === undefined ? '' : ` at ${Math.round(strength * 100)}%`}${flip ? ', flipped' : ''}.\n`);
+  }
+  /** Smart (v3, D-081): the looks ranked for this photo and a goal; applies `pick` (1 = the best;
+   *  0 applies nothing). */
+  autoLight(goal?: Goal, pick = 1): Result {
+    this.needPhoto();
+    const before = this.doc, r = this.cmd.suggest(goal ? { goal } : {});
+    const list = r.suggestions.map((s, i) => `${i + 1}. ${s.why} (look ${s.look}, strength ${s.strength}, flip ${s.flip}, brightness ${s.exposure}, score ${s.score})`);
+    const a = r.analysis;
+    const head = `Goal: ${r.goal}. The photo: median luma ${a.p50} (5% ${a.p05}, 95% ${a.p95}); brighter to the ${a.tiltX >= 0 ? 'right' : 'left'} by ${Math.abs(a.tiltX)} stops; strokes at ${a.strokeAngle} degrees (strength ${a.strokeStrength}).\nSuggestions, best first:\n${list.join('\n')}\n`;
+    if (!(pick >= 1)) return { text: `${head}Nothing applied (pick 1 to ${list.length} to apply one).` };
+    const s = r.suggestions[pick - 1];
+    if (!s) throw new Error(`pick must be from 1 to ${r.suggestions.length}`);
+    this.cmd.applySuggestion(s);
+    return this.changed(before, `${head}Applied ${pick}.\n`);
   }
   describe(prefix?: string, tier?: 'simple' | 'expert'): Result {
     this.needPhoto();
