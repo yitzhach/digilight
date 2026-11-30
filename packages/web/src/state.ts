@@ -133,7 +133,16 @@ export function preview(d: Doc): void { batch(() => { shown.value = d; live.valu
 /** Opens a photo file: a neutral document, or `saved` (and its measured height and versions) if
  *  it belongs to this photo. `keep`: autosave the photo (a new photo or a project; not the
  *  autosave itself). */
-export async function openFile(blob: Blob, name?: string, saved?: Doc | null, measured?: MeasuredHeight | null, keep = !saved, kept: Doc[] = []): Promise<void> {
+let opening: Promise<void> = Promise.resolve(), opens = 0;
+export function openFile(...a: Parameters<typeof openOne>): Promise<void> {
+  // One at a time: a second photo opened while the first decodes would mix the two (one's
+  // document with the other's picture). The top bar stays busy until the last is on screen.
+  opens++; busy.value = 'Opening the photo…';
+  const mine = opening.then(() => openOne(...a)).finally(() => { if (--opens === 0) busy.value = null; });
+  opening = mine.catch(() => {});
+  return mine;
+}
+async function openOne(blob: Blob, name?: string, saved?: Doc | null, measured?: MeasuredHeight | null, keep = !saved, kept: Doc[] = []): Promise<void> {
   busy.value = 'Opening the photo…';
   try {
     const p = await decodePhoto(blob, name);
@@ -162,11 +171,11 @@ export async function openFile(blob: Blob, name?: string, saved?: Doc | null, me
       notice.value = lost ? { text: lost, error: true } : null; versions.value = mine; comparing.value = null;
     });
     sync();
-    if (keep) void savePhoto(blob, p.name).then(async () => { if (measured) await saveMeasured(measured); if (mine.length) await saveVersions(mine.map((v) => v.doc)); }).catch(() => {});
+    // Saving the photo clears the saved document, so it is saved again at once (a reload within
+    // the autosave's 400 ms opened the photo as photographed).
+    if (keep) void savePhoto(blob, p.name).then(async () => { await saveDoc(cmd.getDoc()); if (measured) await saveMeasured(measured); if (mine.length) await saveVersions(mine.map((v) => v.doc)); }).catch(() => {});
   } catch (e) {
     say(errorText(e), true);
-  } finally {
-    busy.value = null;
   }
 }
 
