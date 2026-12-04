@@ -14,6 +14,7 @@ The foot of the page says which update it is; quote that line when something loo
   out the photo, the wall (D-072). 157 unit, 46 e2e tests; 195.2 of 250 KB.
 
 ## Waiting on Isaac
+- **Slider fade (12-04, D-078):** drag any slider: the panel fades, the picture fills; let go: it comes back.
 - **Light tools (11-17):** Expert controls on. Texture measured, a raking lamp, Shadows high:
   Bounce light, Room light from one side. Finish, with Spotlight: Glow, Glow spread, Glow
   warmth. Colour filter; Pattern and Edit pattern; Even out (Lights). Grain at full (the wall:

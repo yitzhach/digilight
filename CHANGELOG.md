@@ -86,3 +86,6 @@
 
 ## Phase 6b, item 1: crop and straighten
 - Crop and straighten: four corners on the photo, a bicubic perspective warp in `core` (`warp.ts`), `photo.crop` in the document, `crop` command; the Crop screen with a loupe; projects and autosave keep it; a committed cropped project (D-077).
+
+## Beside the phases: the panel while a slider is dragged
+- Dragging any panel slider fades the panel away but for that slider and lets the picture fill the space; letting go brings it back (D-078).

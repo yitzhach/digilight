@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { expert, photo } from '../state.ts';
 import { ExportPanel } from './ExportPanel.tsx';
 import { Finish } from './Finish.tsx';
+import { watchSliders } from './hold.ts';
 import { Lights } from './Lights.tsx';
 import { Looks } from './Looks.tsx';
 import { Texture } from './Texture.tsx';
@@ -17,7 +18,9 @@ export function Panel() {
   const el = useRef<HTMLElement>(null), t = tab.value;
   // A new tab starts at its top (on a phone the sheet is one scroller for every tab).
   useEffect(() => { if (el.current) el.current.scrollTop = 0; }, [t]);
-  if (!photo.value) return <aside class="panel" />;
+  // While a slider is dragged the panel fades but for it, and the picture shows whole (hold.ts).
+  useEffect(() => watchSliders(el.current!), []);
+  if (!photo.value) return <aside class="panel" ref={el} />;
   return (
     <aside class="panel" ref={el}>
       <nav class="tabs">

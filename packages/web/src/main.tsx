@@ -12,6 +12,7 @@ import { exportNow, ReadyLine } from './panel/ExportPanel.tsx';
 import { openAny } from './projects.ts';
 import { SettingsWindow } from './panel/Settings.tsx';
 import { Panel } from './panel/Panel.tsx';
+import { sliding } from './panel/hold.ts';
 import { before, busy, cmd, notice, photo, progress, restore, run, say, selected } from './state.ts';
 import { versionLabel } from './version.ts';
 import './style.css';
@@ -49,7 +50,7 @@ function App() {
   }, []);
   const has = photo.value !== null, n = notice.value, pr = progress.value;
   return (
-    <div class="app">
+    <div class={`app${sliding.value ? ' sliding' : ''}`}>
       <header class="bar">
         <strong class="brand">DigiLight</strong>
         <button onClick={() => input.current!.click()} title="Open a photo or a project (or drop or paste one)">Open</button>
