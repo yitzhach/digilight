@@ -15,6 +15,8 @@ async function open(page: Page) {
   await page.locator('input[type=file]').setInputFiles({ name: 'door.png', mimeType: 'image/png', buffer: png });
   await expect(page.locator('.look canvas:not(.loading)')).toHaveCount(LOOKS.length, { timeout: 30_000 });
   await page.locator(`[data-look="${LOOKS[1]!.id}"]`).click();
+  await page.locator('#look-strength').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
 }
 
 /** What the screen shows: the stage's size, the slider's place, and what is faded. */
