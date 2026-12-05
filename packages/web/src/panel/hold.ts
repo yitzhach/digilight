@@ -3,22 +3,20 @@
 // panel back (Isaac, 12-04, D-078). The panel keeps its place (style.css `.app.sliding`), so the
 // slider stays under the finger. A tap that only jumps the slider does not fade anything.
 
-import { signal } from '@preact/signals';
-
-/** True while a panel slider is being dragged. */
-export const sliding = signal(false);
-
 const HELD = 'data-held', PATH = 'data-held-path';
 /** A drag, not a tap: the second change, or a change this long after the press. */
 const DRAG_MS = 120;
 
-/** Watches the panel `el` for slider drags; returns the function that stops watching. */
+/** Watches the panel `el` for slider drags; returns the function that stops watching. The page's
+ *  `.app` gets the class `sliding` straight on the element: drawing the app again in the middle
+ *  of a drag would set every slider back to its document value. */
 export function watchSliders(el: HTMLElement): () => void {
-  let input: HTMLInputElement | null = null, down = 0, changes = 0, touch = false;
+  const app = (on: boolean) => el.closest('.app')?.classList.toggle('sliding', on);
+  let on = false, input: HTMLInputElement | null = null, down = 0, changes = 0, touch = false;
 
-  const mark = (on: boolean) => {
+  const mark = (show: boolean) => {
     if (!input) return;
-    const set = (n: Element, a: string) => (on ? n.setAttribute(a, '') : n.removeAttribute(a));
+    const set = (n: Element, a: string) => (show ? n.setAttribute(a, '') : n.removeAttribute(a));
     set(input, HELD);
     // A colour strip under the slider (controls.tsx `track`) is part of the slider.
     const strip = input.nextElementSibling;
@@ -29,7 +27,7 @@ export function watchSliders(el: HTMLElement): () => void {
     if (!input) return;
     mark(false);
     input = null; touch = false;
-    sliding.value = false;
+    on = false; app(false);
   };
   const press = (e: Event) => {
     const t = e.target;
@@ -40,8 +38,8 @@ export function watchSliders(el: HTMLElement): () => void {
     input = t; down = performance.now(); changes = 0;
   };
   const change = (e: Event) => {
-    if (!input || e.target !== input || sliding.peek()) return;
-    if (++changes >= 2 || performance.now() - down >= DRAG_MS) { mark(true); sliding.value = true; }
+    if (!input || e.target !== input || on) return;
+    if (++changes >= 2 || performance.now() - down >= DRAG_MS) { mark(true); on = true; app(true); }
   };
   // A phone may cancel the pointer once the slider takes the drag; its touch still ends it then.
   const release = (e: Event) => { if (!touch || e.type.startsWith('touch')) end(); };

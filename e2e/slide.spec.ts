@@ -19,7 +19,7 @@ async function open(page: Page) {
 
 /** What the screen shows: the stage's size, the slider's place, and what is faded. */
 const look = (page: Page) => page.evaluate(() => {
-  const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
+  const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) as [number, number, number, number]; };
   const op = (s: string) => Number(getComputedStyle(document.querySelector(s)!).opacity);
   return {
     sliding: document.querySelector('.app')!.classList.contains('sliding'),
@@ -28,10 +28,18 @@ const look = (page: Page) => page.evaluate(() => {
   };
 });
 
+/** Every event a press makes, in order, to say what happened when a check fails. */
+const record = (page: Page) => page.evaluate(() => {
+  const w = window as any; w.slideLog = [];
+  for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'touchcancel', 'input', 'change', 'blur'])
+    window.addEventListener(t, (e) => { const g = e.target as HTMLElement; w.slideLog.push(`${t}:${g.id || g.tagName || 'window'}:${document.querySelector('.app')!.className}`); }, true);
+});
+const events = (page: Page) => page.evaluate(() => ((window as any).slideLog as string[]).join(' '));
+
 async function checkHeld(page: Page, rest: Awaited<ReturnType<typeof look>>) {
   await page.waitForTimeout(400); // the fade
   const held = await look(page);
-  expect(held.sliding).toBe(true);
+  expect(held.sliding, await events(page)).toBe(true);
   expect(held.slider).toEqual(rest.slider); // the slider stays under the finger
   expect(held.slider1).toBe(1);
   expect([held.label, held.looks, held.zoom]).toEqual([0, 0, 0]);
@@ -56,6 +64,7 @@ test('slide: a mouse drag fades the panel and lets the picture fill; letting go 
   const rest = await look(page), strength0 = Number(await page.locator('#look-strength').inputValue());
   expect(rest.sliding).toBe(false);
   const [x, y, w, h] = rest.slider;
+  await record(page);
   const thumbX = x + (w * strength0) / 100;
   await page.mouse.move(thumbX, y + h / 2);
   await page.mouse.down();
@@ -75,8 +84,9 @@ test('slide: a touch drag on a phone does the same, and the touch ending brings 
   await open(page);
   const rest = await look(page), strength0 = Number(await page.locator('#look-strength').inputValue());
   const [x, y, w, h] = rest.slider;
+  await record(page);
   const cdp = await ctx.newCDPSession(page);
-  const touch = (type: string, px: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: y + h / 2 }] });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: y + h / 2 }] });
   const thumbX = x + (w * strength0) / 100;
   await touch('touchStart', thumbX);
   for (let i = 1; i <= 8; i++) { await touch('touchMove', thumbX - i * 10); await page.waitForTimeout(20); }
