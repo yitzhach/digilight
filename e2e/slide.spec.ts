@@ -67,7 +67,7 @@ test('slide: a mouse drag fades the panel and lets the picture fill; letting go 
   expect(rest.sliding).toBe(false);
   const [x, y, w, h] = rest.slider;
   await record(page);
-  const thumbX = x + (w * strength0) / 100;
+  const thumbX = x + 8 + ((w - 16) * strength0) / 100; // the thumb's centre, inside the slider
   await page.mouse.move(thumbX, y + h / 2);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) { await page.mouse.move(thumbX - i * 12, y + h / 2); await page.waitForTimeout(20); }
@@ -89,7 +89,7 @@ test('slide: a touch drag on a phone does the same, and the touch ending brings 
   await record(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: y + h / 2 }] });
-  const thumbX = x + (w * strength0) / 100;
+  const thumbX = x + 8 + ((w - 16) * strength0) / 100; // the thumb's centre, inside the slider
   await touch('touchStart', thumbX);
   for (let i = 1; i <= 8; i++) { await touch('touchMove', thumbX - i * 10); await page.waitForTimeout(20); }
   await checkHeld(page, rest);
